@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FFFFFF">
+  <title>Market overview | ScopeWing</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="ScopeWing home"><span>Scope<span class="brand-light">Wing</span></span></a>
+    <button class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="/">Home</a>
+      <a href="/market.html">Market</a>
+      <a href="/compare.html">Compare</a>
+      <a href="/#about">About</a>
+    </nav>
+    <a class="nav-auth" href="/login.html" data-auth-link>Login</a>
+  </header>
+
+  <main class="page-shell">
+    <div class="breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Market</span></div>
+    <div class="page-title-row">
+      <div>
+        <p class="eyebrow">Explore NSE &amp; BSE equities</p>
+        <h1>Market overview</h1>
+        <p class="page-intro">A source-aware snapshot to help you choose a company to research.</p>
+      </div>
+      <span class="badge badge-muted" id="market-live-status">Loading Yahoo data…</span>
+    </div>
+
+    <section class="card market-search-card" aria-labelledby="market-search-title">
+      <div>
+        <p class="eyebrow">Start with a company</p>
+        <h2 id="market-search-title">Quick search / browse</h2>
+        <p class="small-muted">Search any NSE or BSE equity. Choose a suggestion to open its full company analysis.</p>
+      </div>
+      <form id="market-search-form" class="search-form market-search-form" role="search">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <label class="sr-only" for="company-search">Company name or ticker</label>
+        <input id="company-search" type="search" placeholder="Try IRCTC, Zomato, Infosys…" autocomplete="off" minlength="2" required>
+        <button type="submit">Research <span aria-hidden="true">→</span></button>
+      </form>
+    </section>
+
+    <section class="market-indices-section" aria-labelledby="indices-title">
+      <div class="section-heading compact-heading">
+        <div><p class="eyebrow">Benchmark context</p><h2 id="indices-title">Market indices overview</h2></div>
+        <span class="badge badge-muted">Exchange links</span>
+      </div>
+      <div class="index-grid">
+        <article class="card index-card">
+          <span class="index-symbol">N50</span>
+          <div>
+            <p class="eyebrow">NSE benchmark</p>
+            <h3>NIFTY 50</h3>
+            <p>Broad-market index representing 50 large, liquid NSE-listed companies.</p>
+          </div>
+          <a class="inline-link" href="https://www.nseindia.com/market-data/live-market-indices" target="_blank" rel="noopener noreferrer">View NSE indices ↗</a>
+        </article>
+        <article class="card index-card">
+          <span class="index-symbol">S30</span>
+          <div>
+            <p class="eyebrow">BSE benchmark</p>
+            <h3>S&amp;P BSE SENSEX</h3>
+            <p>Large-company benchmark index for the BSE-listed equity market.</p>
+          </div>
+          <a class="inline-link" href="https://www.bseindia.com/markets/MarketInfo/Indices.aspx" target="_blank" rel="noopener noreferrer">View BSE indices ↗</a>
+        </article>
+      </div>
+      <p class="chart-footnote">Index prices are not supplied by the company quote feed. Follow the exchange links for current index values.</p>
+    </section>
+
+    <section class="market-sectors-section" aria-labelledby="sectors-title">
+      <div class="section-heading compact-heading">
+        <div><p class="eyebrow">Browse by industry</p><h2 id="sectors-title">Top sectors to research</h2></div>
+        <span class="badge badge-muted">Curated examples · not ranked by returns</span>
+      </div>
+      <div class="sector-grid" id="market-sectors"></div>
+    </section>
+
+    <section class="market-summary-grid" aria-label="Market snapshot summary">
+      <article class="metric-card"><span class="metric-label">Yahoo quote coverage</span><strong id="market-covered">—</strong><span class="metric-hint">of selected listings</span></article>
+      <article class="metric-card"><span class="metric-label">Advancing</span><strong class="positive" id="market-gainers">—</strong><span class="metric-hint">Yahoo-sourced daily change</span></article>
+      <article class="metric-card"><span class="metric-label">Declining</span><strong class="negative" id="market-decliners">—</strong><span class="metric-hint">Yahoo-sourced daily change</span></article>
+      <article class="metric-card"><span class="metric-label">Statistical outliers</span><strong class="warning-text" id="market-outliers">—</strong><span class="metric-hint">30-day context · not a misconduct finding</span></article>
+    </section>
+
+    <section class="card table-card market-table-card" aria-labelledby="market-table-title">
+      <div class="section-heading compact-heading">
+        <div><p class="eyebrow" id="market-table-kicker">Selected NSE / BSE companies</p><h2 id="market-table-title">Company snapshot</h2></div>
+        <span class="table-count" id="market-count">Loading listings…</span>
+      </div>
+      <div class="market-toolbar">
+        <div class="tabs" role="tablist" aria-label="Filter market listings">
+          <button class="tab active" type="button" data-market-tab="overview" aria-selected="true">Overview</button>
+          <button class="tab" type="button" data-market-tab="highs" aria-selected="false">30D highs</button>
+          <button class="tab" type="button" data-market-tab="lows" aria-selected="false">30D lows</button>
+          <button class="tab" type="button" data-market-tab="gainers" aria-selected="false">Gainers</button>
+          <button class="tab" type="button" data-market-tab="losers" aria-selected="false">Losers</button>
+          <button class="tab" type="button" data-market-tab="spikes" aria-selected="false">Outliers</button>
+        </div>
+        <label class="filter-field"><span class="sr-only">Filter selected listings</span><input type="search" id="market-filter" placeholder="Filter listings…"></label>
+      </div>
+      <div id="market-data-message" class="market-data-message hidden" role="status" aria-live="polite"></div>
+      <div class="table-scroll">
+        <table class="data-table market-table">
+          <thead><tr><th>Company</th><th>Symbol</th><th class="numeric">Latest price</th><th class="numeric">Change</th><th class="numeric">30-day range</th><th>30-day activity</th><th>Source</th><th></th></tr></thead>
+          <tbody id="market-rows"><tr><td colspan="8" class="market-empty">Loading Yahoo Finance quotes…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="chart-footnote">Yahoo Finance quotes may be delayed. Ranges and outliers use the available 30-day history; an outlier is a prompt to verify, not a conclusion.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-top"><a class="brand" href="/"><span>Scope<span class="brand-light">Wing</span></span></a></div>
+    <p class="disclaimer"><strong>Educational use only.</strong> ScopeWing is not registered with SEBI as an investment adviser or research analyst. Market data may be delayed; verify information with official exchange sources. No content is a buy, sell or hold recommendation.</p>
+  </footer>
+  <script src="/js/data.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/market.js"></script>
+</body>
+</html>

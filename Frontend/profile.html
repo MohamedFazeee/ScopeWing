@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#FFFFFF"><title>Your profile | ScopeWing</title><link rel="stylesheet" href="/css/style.css"></head>
+<body>
+  <header class="topbar"><a class="brand" href="/"><span>Scope<span class="brand-light">Wing</span></span></a><button class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button><nav class="main-nav"><a href="/">Home</a><a href="/market.html">Market</a><a href="/compare.html">Compare</a><a href="/#about">About</a></nav><a class="nav-auth active" href="/profile.html" data-auth-link>Profile</a></header>
+  <main class="page-shell">
+    <div class="breadcrumb"><a href="/">Home</a><span>/</span><span>Your profile</span></div>
+    <div class="page-title-row"><div><p class="eyebrow">Investor workspace</p><h1>Your profile</h1><p class="page-intro">Manage your personal details and revisit saved research.</p></div><button class="button button-outline" id="logout-button">Log out</button></div>
+    <div id="profile-message" class="form-message hidden" role="status"></div>
+    <div class="profile-grid">
+      <section class="card"><div class="section-heading compact-heading"><div><p class="eyebrow">Personal details</p><h2>Personal Details</h2></div><span class="badge badge-green">Private</span></div><form id="profile-form" class="auth-form personal-details-grid"><label>Full name<input name="fullName" type="text" required minlength="2" maxlength="100" autocomplete="name"></label><label>Email address<input name="email" type="email" readonly autocomplete="email"></label><label>Phone number <span class="small-muted">(optional)</span><input name="phoneNumber" type="tel" maxlength="32" autocomplete="tel"></label><label>City <span class="small-muted">(optional)</span><input name="city" type="text" maxlength="100" autocomplete="address-level2"></label><label>State <span class="small-muted">(optional)</span><input name="state" type="text" maxlength="100" autocomplete="address-level1"></label><label>Occupation <span class="small-muted">(optional)</span><input name="occupation" type="text" maxlength="100" autocomplete="organization-title"></label><label class="profile-address">Address <span class="small-muted">(optional)</span><textarea name="address" rows="3" maxlength="500" autocomplete="street-address"></textarea></label><button class="button button-primary" type="submit">Save personal details</button></form></section>
+      <section class="card"><div class="section-heading compact-heading"><div><p class="eyebrow">Saved for later</p><h2>Watchlist</h2></div><span class="badge badge-muted" id="watchlist-count">0 companies</span></div><div id="watchlist-list" class="saved-list"></div><p class="small-muted">Add a company from its research page using “Add to watchlist”.</p></section>
+    </div>
+    <section class="card"><div class="section-heading compact-heading"><div><p class="eyebrow">Your research history</p><h2>Past company checks</h2></div></div><div id="reports-list" class="saved-list"></div></section>
+  </main>
+  <footer class="footer"><div class="footer-top"><a class="brand" href="/"><span>Scope<span class="brand-light">Wing</span></span></a></div><p class="disclaimer"><strong>Educational use only.</strong> Your saved checks are not investment recommendations. ScopeWing is not registered with SEBI as an investment adviser or research analyst.</p></footer>
+  <script src="/js/data.js"></script><script src="/js/common.js"></script><script src="/js/profile.js"></script>
+</body></html>

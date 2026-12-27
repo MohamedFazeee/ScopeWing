@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScopeWing — Corporate Due Diligence &amp; Risk Analysis</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container header-inner">
+            <div class="brand">
+                <div>
+                    <h1 class="brand-title">Scope<span>Wing</span></h1>
+                    <p class="brand-subtitle">Corporate Due Diligence &amp; Educational Risk Analysis (NSE / BSE)</p>
+                </div>
+            </div>
+            <div class="header-actions no-print">
+                <span id="healthBadge" class="badge badge-neutral">Checking status…</span>
+                <button type="button" id="printBtn" class="btn btn-secondary hidden">Print Report</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        <!-- Search & Investor Profile Card -->
+        <section class="card search-card no-print" aria-labelledby="searchHeading">
+            <h2 id="searchHeading" class="section-title">Check a Company</h2>
+            <p class="section-hint">
+                Enter an NSE/BSE company name, exchange symbol, or optional CIN, then choose age and risk tolerance.
+                No account, uploads, or personal contact details are required.
+            </p>
+            <form id="analyzeForm" class="analyze-form" novalidate>
+                <div class="form-grid">
+                    <div class="field field-wide">
+                        <label for="queryInput">Company Name or Symbol <span class="required">*</span></label>
+                        <input id="queryInput" name="query" type="text" minlength="2" maxlength="100"
+                               placeholder="e.g. SYNTHALPHA, SynthBeta Demo Motors" required autocomplete="off">
+                    </div>
+                    <div class="field">
+                        <label for="cinInput">CIN (optional)</label>
+                        <input id="cinInput" name="cin" type="text" maxlength="21"
+                               placeholder="21-char Corporate ID" autocomplete="off">
+                    </div>
+                    <div class="field">
+                        <label for="ageInput">Age <span class="required">*</span></label>
+                        <input id="ageInput" name="age" type="number" min="18" max="100" value="32" required>
+                    </div>
+                    <div class="field">
+                        <label for="riskInput">Risk Tolerance <span class="required">*</span></label>
+                        <select id="riskInput" name="risk" required>
+                            <option value="CONSERVATIVE">Conservative</option>
+                            <option value="MODERATE" selected>Moderate</option>
+                            <option value="AGGRESSIVE">Aggressive</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-footer">
+                    <span class="privacy-note">Age and risk tolerance are used only for educational profile context.</span>
+                    <button type="submit" id="submitBtn" class="btn btn-primary">Run Analysis</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Empty State -->
+        <section id="emptyState" class="card state-card">
+            <h2 class="state-title">Ready to analyze</h2>
+            <p class="state-text">
+                Submit a company name or symbol above to verify identity, inspect fundamentals, detect unusual price/volume spikes,
+                scan regulatory and news feeds for promotional hype signals, and view an auditable suitability score.
+            </p>
+        </section>
+
+        <!-- Loading State -->
+        <section id="loadingState" class="card state-card hidden" role="status" aria-live="polite">
+            <div class="spinner" aria-hidden="true"></div>
+            <h2 class="state-title">Running due-diligence checks…</h2>
+            <p class="state-text">Verifying company identity, computing Z-score/ATR/RSI, checking feeds, and logging evidence.</p>
+        </section>
+
+        <!-- Error State -->
+        <section id="errorState" class="card alert-card alert-danger hidden" role="alert">
+            <h2 class="alert-title">Could not complete analysis</h2>
+            <p id="errorMessage" class="alert-text"></p>
+        </section>
+
+        <!-- Report View -->
+        <div id="reportContainer" class="report-container hidden">
+            <div id="syntheticBanner" class="card alert-card alert-warning hidden" role="note">
+                <strong>Synthetic Test Data:</strong>
+                This report includes clearly labelled synthetic demo data created for testing. Do not treat these figures as real market data.
+            </div>
+
+            <!-- Overview & Score -->
+            <section class="card report-overview" aria-labelledby="overviewHeading">
+                <div class="overview-top">
+                    <div>
+                        <p class="report-meta">
+                            Report ID: <code id="reportIdText"></code> · Generated: <span id="reportTimeText"></span>
+                        </p>
+                        <h2 id="overviewHeading" class="company-heading"></h2>
+                        <div class="badge-row">
+                            <span id="verificationBadge" class="badge"></span>
+                            <span id="exchangeBadge" class="badge badge-neutral hidden"></span>
+                            <span id="cinBadge" class="badge badge-neutral hidden"></span>
+                        </div>
+                    </div>
+                    <div id="scoreCard" class="score-box">
+                        <span class="score-label">Suitability Score</span>
+                        <span id="scoreValue" class="score-value">—</span>
+                        <span id="scoreBand" class="score-band"></span>
+                    </div>
+                </div>
+
+                <div id="lookalikeWarningBox" class="inline-alert alert-danger hidden"></div>
+
+                <div class="pillars-grid" id="pillarsGrid">
+                    <div class="pillar-item">
+                        <span class="pillar-name">Fundamentals</span>
+                        <span id="pillarFund" class="pillar-value">0 / 30 deducted</span>
+                    </div>
+                    <div class="pillar-item">
+                        <span class="pillar-name">Market Activity</span>
+                        <span id="pillarMarket" class="pillar-value">0 / 35 deducted</span>
+                    </div>
+                    <div class="pillar-item">
+                        <span class="pillar-name">Promotion Risk</span>
+                        <span id="pillarPromo" class="pillar-value">0 / 25 deducted</span>
+                    </div>
+                    <div class="pillar-item">
+                        <span class="pillar-name">Profile Mismatch</span>
+                        <span id="pillarProfile" class="pillar-value">0 / 10 deducted</span>
+                    </div>
+                </div>
+
+                <div class="summary-box">
+                    <div class="summary-header">
+                        <h3>Plain-English Summary</h3>
+                        <span id="summaryGeneratorBadge" class="badge badge-neutral"></span>
+                    </div>
+                    <p id="summaryText" class="summary-text"></p>
+                    <p id="scoreNote" class="muted-note"></p>
+                </div>
+            </section>
+
+            <!-- Fundamentals -->
+            <section class="card" aria-labelledby="fundamentalsHeading">
+                <div class="card-header-row">
+                    <h2 id="fundamentalsHeading" class="section-title">Fundamentals</h2>
+                    <span id="fundamentalsMeta" class="muted-note"></span>
+                </div>
+                <div id="fundamentalsGrid" class="metrics-grid"></div>
+                <p id="fundamentalsNote" class="muted-note"></p>
+            </section>
+
+            <!-- Market Activity & Chart -->
+            <section class="card" aria-labelledby="marketHeading">
+                <div class="card-header-row">
+                    <h2 id="marketHeading" class="section-title">Market Activity &amp; Anomaly Detection</h2>
+                    <span id="marketFeedBadge" class="badge badge-neutral"></span>
+                </div>
+                <div id="marketMetricsGrid" class="metrics-grid"></div>
+                <div class="chart-wrapper">
+                    <div class="chart-legend">
+                        <span class="legend-item"><span class="dot dot-price"></span>Close Price</span>
+                        <span class="legend-item"><span class="dot dot-volume"></span>Volume</span>
+                        <span class="legend-item"><span class="dot dot-expected"></span>Spike: News-Backed</span>
+                        <span class="legend-item"><span class="dot dot-suspicious"></span>Spike: No Official Announcement</span>
+                        <span class="legend-item"><span class="dot dot-unchecked"></span>Spike: Unchecked</span>
+                    </div>
+                    <div class="canvas-holder">
+                        <canvas id="priceChart" width="960" height="320" aria-label="Daily closing price and volume chart with marked anomalies"></canvas>
+                        <div id="chartTooltip" class="chart-tooltip hidden" role="status"></div>
+                    </div>
+                </div>
+                <p id="marketNote" class="muted-note"></p>
+                <div id="spikesContainer" class="table-wrap hidden">
+                    <h3 class="subsection-title">Detected Return / Volume Spikes</h3>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Return</th>
+                                <th>Return Z</th>
+                                <th>Volume Z</th>
+                                <th>Classification</th>
+                                <th>Rationale</th>
+                            </tr>
+                        </thead>
+                        <tbody id="spikesTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- News & Regulatory Signals -->
+            <section class="card" aria-labelledby="newsHeading">
+                <div class="card-header-row">
+                    <h2 id="newsHeading" class="section-title">News &amp; Regulatory Signals</h2>
+                    <span id="newsStatusBadge" class="badge badge-neutral"></span>
+                </div>
+                <ul id="newsNotesList" class="notes-list"></ul>
+                <div id="newsList" class="news-list"></div>
+            </section>
+
+            <!-- Auditable Evidence Log -->
+            <section class="card" aria-labelledby="evidenceHeading">
+                <h2 id="evidenceHeading" class="section-title">Evidence &amp; Rule Log</h2>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Pillar</th>
+                                <th>Rule</th>
+                                <th>Finding</th>
+                                <th>Deduction</th>
+                                <th>Source</th>
+                                <th>Timestamp</th>
+                            </tr>
+                        </thead>
+                        <tbody id="evidenceTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <p class="footer-wordmark">Scope<span>Wing</span></p>
+            <p class="disclaimer">
+                ScopeWing provides automated educational risk analysis, not SEBI-registered investment advice or buy/sell recommendations.
+            </p>
+        </div>
+    </footer>
+
+    <script src="/js/chart.js"></script>
+    <script src="/js/app.js"></script>
+</body>
+</html>

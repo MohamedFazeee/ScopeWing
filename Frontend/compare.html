@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FFFFFF">
+  <title>Compare companies | ScopeWing</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="ScopeWing home"><span>Scope<span class="brand-light">Wing</span></span></a>
+    <button class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="/">Home</a>
+      <a href="/market.html">Market</a>
+      <a href="/compare.html">Compare</a>
+      <a href="/#about">About</a>
+    </nav>
+    <a class="nav-auth" href="/login.html" data-auth-link>Login</a>
+  </header>
+
+  <main class="page-shell">
+    <div class="breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Compare</span></div>
+    <div class="page-title-row">
+      <div>
+        <p class="eyebrow">Side by side</p>
+        <h1>Compare companies</h1>
+        <p class="page-intro">Search for two or three NSE / BSE equities and compare available Yahoo Finance data.</p>
+      </div>
+      <span class="badge badge-muted">Sources shown per company</span>
+    </div>
+
+    <section class="card compare-controls" aria-labelledby="compare-search-title">
+      <div class="section-heading compact-heading">
+        <div><p class="eyebrow">Build a comparison</p><h2 id="compare-search-title">Add companies</h2></div>
+        <span class="badge badge-muted" id="compare-count">0 of 3 selected</span>
+      </div>
+      <form id="compare-search-form" class="compare-search-form" role="search">
+        <label for="compare-search">Company name or ticker</label>
+        <div class="compare-search-row">
+          <input id="compare-search" type="search" placeholder="Try IRCTC, Infosys, or Zomato" autocomplete="off" aria-controls="compare-suggestions" aria-expanded="false" minlength="2" required>
+          <button class="button button-primary" type="submit">Add company <span aria-hidden="true">＋</span></button>
+        </div>
+        <div class="compare-suggestions hidden" id="compare-suggestions" role="listbox" aria-label="Company search results"></div>
+      </form>
+      <p id="compare-message" class="form-message hidden" role="status" aria-live="polite"></p>
+      <div id="compare-selected" class="compare-selected-list" aria-label="Selected companies"></div>
+      <p class="small-muted">Select two or three companies. A value marked N/A was not reported by the quote source; preview data is not substituted.</p>
+    </section>
+
+    <section class="card table-card compare-results" aria-labelledby="compare-table-title">
+      <div class="section-heading compact-heading">
+        <div><p class="eyebrow">Available financial context</p><h2 id="compare-table-title">Metric comparison</h2></div>
+        <span class="badge badge-muted">No suitability ranking</span>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table compare-table">
+          <thead id="compare-head"><tr><th scope="col">Metric</th></tr></thead>
+          <tbody id="compare-body"><tr><td colspan="4" class="compare-empty">Add two companies to begin a side-by-side comparison.</td></tr></tbody>
+        </table>
+      </div>
+      <p class="chart-footnote">Yahoo Finance values may be delayed and are not exchange-verified. Compare companies within a relevant industry and review official filings before drawing conclusions.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-top"><a class="brand" href="/"><span>Scope<span class="brand-light">Wing</span></span></a></div>
+    <p class="disclaimer"><strong>Educational use only.</strong> ScopeWing is not registered with SEBI as an investment adviser or research analyst. No content is a buy, sell or hold recommendation. Verify company disclosures with official sources.</p>
+  </footer>
+  <script src="/js/data.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/compare.js"></script>
+</body>
+</html>

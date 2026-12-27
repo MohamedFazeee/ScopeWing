@@ -1,0 +1,58 @@
+package com.scopewing.client;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scopewing.service.AngelOneAuthService;
+import com.scopewing.service.AngelOneScripService.AngelInstrument;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class AngelOneMarketDataClientTest {
+
+    @Mock private AllowlistedHttpClient httpClient;
+    @Mock private AngelOneAuthService authService;
+
+    @Test
+    void mapsAngelOneQuoteAndDailyCandles() throws Exception {
+        var session = new AngelOneAuthService.Session("jwt", "feed", Instant.now().plusSeconds(3600));
+        when(authService.getSession()).thenReturn(session);
+        when(authService.authorizedHeaders(session)).thenReturn(Map.of("Authorization", "Bearer jwt"));
+        when(httpClient.postJsonResponse(any(), anyString(), anyMap())).thenReturn(
+                new AllowlistedHttpClient.HttpResponseData(200,
+                        "{\"status\":true,\"data\":{\"fetched\":[{\"symbolToken\":\"123\","
+                                + "\"ltp\":\"120.50\",\"close\":\"119.00\",\"percentChange\":\"1.26\","
+                                + "\"volume\":456}]}}",
+                        List.of()),
+                new AllowlistedHttpClient.HttpResponseData(200,
+                        "{\"status\":true,\"data\":[[\"2026-01-05T09:15:00+05:30\","
+                                + "\"118.00\",\"121.00\",\"117.00\",\"120.50\",\"456\"]]}",
+                        List.of()));
+        AngelOneMarketDataClient client =
+                new AngelOneMarketDataClient(httpClient, new ObjectMapper(), authService);
+        AngelInstrument instrument = new AngelInstrument(
+                "NSE", "123", "INFY-EQ", "Infosys Limited", "EQUITY", "EQ", null);
+
+        var quote = client.fetchQuote(instrument);
+        var candles = client.fetchDailyHistory(instrument, "INFY");
+
+        assertEquals("120.50", quote.latestPrice().toPlainString());
+        assertEquals("1.26", quote.changePct().toPlainString());
+        assertEquals(456L, quote.volume());
+        assertEquals(1, candles.size());
+        assertEquals(LocalDate.of(2026, 1, 5), candles.get(0).tradeDate());
+        assertEquals("Angel One SmartAPI", candles.get(0).sourceName());
+    }
+}

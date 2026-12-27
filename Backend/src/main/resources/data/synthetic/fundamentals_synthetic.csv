@@ -1,0 +1,4 @@
+symbol,period_label,market_cap_cr,pe_ratio,pb_ratio,debt_to_equity,roe_pct,revenue_growth_yoy_pct,net_margin_pct,source_name,source_url,is_synthetic
+SYNTHALPHA,FY2025-26,12500.00,19.40,2.80,0.45,16.20,11.50,10.80,SYNTHETIC_TEST_DATA,,true
+SYNTHBETA,FY2025-26,840.00,64.20,6.10,2.45,3.10,-14.20,-4.50,SYNTHETIC_TEST_DATA,,true
+SYNTHGAMMA,FY2025-26,34200.00,24.10,4.10,0.22,22.40,18.90,17.30,SYNTHETIC_TEST_DATA,,true
