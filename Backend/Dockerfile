@@ -11,7 +11,7 @@ RUN mvn -B package -DskipTests
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 RUN addgroup -S scopewing && adduser -S scopewing -G scopewing
-COPY --from=build /app/target/*.jar /app/scopewing.jar
+COPY --from=build /workspace/Backend/target/*.jar /app/scopewing.jar
 USER scopewing
 
 ENV SERVER_PORT=8080
