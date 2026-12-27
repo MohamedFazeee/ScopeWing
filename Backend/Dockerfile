@@ -5,6 +5,7 @@ COPY Backend/pom.xml Backend/pom.xml
 COPY Backend/src Backend/src
 COPY Frontend Frontend
 WORKDIR /workspace/Backend
+RUN mkdir -p /root/.m2 && printf '<settings><mirrors><mirror><id>google-maven-central</id><name>GCS Maven Central mirror</name><url>https://maven-central.storage-download.googleapis.com/maven2/</url><mirrorOf>central</mirrorOf></mirror></mirrors></settings>' > /root/.m2/settings.xml
 RUN mvn -B package -DskipTests
 
 # Stage 2: Minimal runtime with non-root user
