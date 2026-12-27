@@ -1,9 +1,7 @@
 (function () {
   "use strict";
 
-  const candidates = window.ScopeWingData.companies.filter(function (company) {
-    return !company.syntheticIdentity;
-  });
+  const candidates = window.ScopeWingData.companies;
   const quoteBySymbol = new Map();
   const rows = document.getElementById("market-rows");
   const filter = document.getElementById("market-filter");
@@ -21,7 +19,7 @@
   };
 
   function isLive(quote) {
-    return quote && ["LIVE_YAHOO", "LIVE_ANGEL_ONE"].includes(quote.dataSource);
+    return quote && quote.dataSource === "LIVE_ANGEL_ONE";
   }
 
   function numeric(value) {
@@ -182,8 +180,7 @@
       const sourceBadge = document.createElement("span");
       sourceBadge.className = "badge " + (isLive(quote) ? "badge-green"
         : quote ? "badge-amber" : "badge-muted");
-      sourceBadge.textContent = isLive(quote) ? (quote.source || "Live market data")
-        : quote ? "Preview fallback" : "Unavailable";
+      sourceBadge.textContent = isLive(quote) ? "Live" : "Unavailable";
       sourceCell.appendChild(sourceBadge);
       row.appendChild(sourceCell);
 
@@ -258,7 +255,7 @@
       }));
     }
     if (!message.classList.contains("hidden")) return;
-    message.textContent = "Quote coverage is partial. Each row identifies its source; unavailable figures are not estimated.";
+    message.textContent = "Quote coverage is partial. Unavailable figures are not estimated.";
     if (Array.from(quoteBySymbol.values()).some(function (quote) { return !isLive(quote); })) {
       message.classList.remove("hidden");
     }

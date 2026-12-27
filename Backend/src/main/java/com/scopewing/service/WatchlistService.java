@@ -71,6 +71,7 @@ public class WatchlistService {
             return false;
         }
         return "LISTED".equalsIgnoreCase(company.status())
-                || "YAHOO_LISTING_MATCH".equalsIgnoreCase(company.status());
+                || (company.status() != null
+                && company.status().toUpperCase(Locale.ROOT).endsWith("_LISTING_MATCH"));
     }
 }

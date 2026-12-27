@@ -2,7 +2,6 @@ package com.scopewing.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scopewing.dto.AnalyzeRequest;
-import com.scopewing.dto.CompanyFundamentalsDto;
 import com.scopewing.dto.FundamentalsResult;
 import com.scopewing.dto.IdentityResult;
 import com.scopewing.dto.MarketActivityResult;
@@ -11,6 +10,7 @@ import com.scopewing.dto.NewsCheckResult;
 import com.scopewing.dto.PricePointDto;
 import com.scopewing.dto.ScoreBreakdown;
 import com.scopewing.dto.SummaryResult;
+import com.scopewing.model.PriceDailyRecord;
 import com.scopewing.model.RiskTolerance;
 import com.scopewing.model.VerificationStatus;
 import com.scopewing.repository.AnnouncementRepository;
@@ -29,11 +29,12 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AnalysisOrchestratorServiceTest {
@@ -50,38 +51,43 @@ class AnalysisOrchestratorServiceTest {
     @Mock private SummaryService summaryService;
 
     @Test
-    void analyzesYahooMatchedStockWithSubmittedProfileWithoutUsingAccountProfile() {
+    void analyzesAngelMatchedStockWithSubmittedProfileWithoutUsingAccountProfile() {
         Instant now = Instant.parse("2026-12-27T00:00:00Z");
         IdentityResult notFound = new IdentityResult(
-                VerificationStatus.NOT_FOUND, "Not Found", "INFY.NS",
+                VerificationStatus.NOT_FOUND, "Not Found", "INFY-EQ",
                 null, null, null, null, null, null, false, false,
                 "Company Master DB", null, now
         );
-        when(identityService.verify("INFY.NS", null)).thenReturn(notFound);
+        when(identityService.verify("INFY-EQ", null)).thenReturn(notFound);
         PricePointDto point = new PricePointDto(LocalDate.of(2026, 12, 24),
                 new BigDecimal("100"), new BigDecimal("105"), new BigDecimal("99"),
                 new BigDecimal("103"), 1200, null, null, null, false);
         MarketQuoteResponse quote = new MarketQuoteResponse(
-                "INFY", "Infosys Limited", "NSE", new BigDecimal("103"), new BigDecimal("100"),
-                new BigDecimal("3"), 1200, point.date(), "Yahoo Finance", "LIVE_YAHOO",
-                "https://finance.yahoo.com/quote/INFY.NS/", "MISS", false, List.of(point),
-                new CompanyFundamentalsDto(new BigDecimal("1000000000"), new BigDecimal("20"),
-                        new BigDecimal("5"), new BigDecimal("15"), new BigDecimal("0.2"))
+                "INFY-EQ", "Infosys Limited", "NSE", new BigDecimal("103"), new BigDecimal("100"),
+                new BigDecimal("3"), 1200, point.date(), "Live Market Data", "LIVE_ANGEL_ONE",
+                null, "MISS", false, List.of(point), null, "EQUITY",
+                new BigDecimal("101"), new BigDecimal("104"), new BigDecimal("99")
         );
-        when(marketDataService.getQuote("INFY.NS")).thenReturn(quote);
+        when(marketDataService.getQuote("INFY-EQ")).thenReturn(quote);
+        PriceDailyRecord price = new PriceDailyRecord(
+                "INFY", point.date(), point.open(), point.high(), point.low(), point.close(),
+                point.volume(), false, "Live Market Data", null
+        );
+        when(announcementRepository.findBySymbolOrderByPublishedDesc("INFY")).thenReturn(List.of());
+        when(priceDailyRepository.findBySymbolOrderByDateAsc("INFY")).thenReturn(List.of(price));
         MarketActivityResult market = new MarketActivityResult(
                 true, 1, 103.0, null, null, null, List.of(point), List.of(),
-                "Unchecked", "One live session", false, "Yahoo Finance", quote.sourceUrl(), now
+                "Checked", "One live session", false, "Live Market Data", null, now
         );
-        when(anomalyAnalysisService.analyze(anyList(), eq(List.of()), eq(false),
-                eq("Official announcements not verified"), any(Instant.class))).thenReturn(market);
+        when(anomalyAnalysisService.analyze(anyList(), eq(List.of()), eq(true),
+                eq("Official store checked"), any(Instant.class))).thenReturn(market);
         NewsCheckResult news = new NewsCheckResult(false, false, false, "Unchecked", List.of(), List.of(), now);
-        when(newsAnalysisService.checkNews(any(), eq(List.of()), eq(false), any(Instant.class))).thenReturn(news);
+        when(newsAnalysisService.checkNews(any(), eq(List.of()), eq(true), any(Instant.class))).thenReturn(news);
         ScoreBreakdown score = new ScoreBreakdown(82, true, false, 0, 0, 0, 0,
                 "Lower Observed Risk Signals (Partial)", "Partial data", List.of());
         when(scoringService.score(any(), any(), any(), any(), eq(34), eq(RiskTolerance.MODERATE),
                 any(Instant.class))).thenReturn(score);
-        SummaryResult summary = new SummaryResult("Yahoo match context", "template", true, null, now);
+        SummaryResult summary = new SummaryResult("Exchange listing context", "template", true, null, now);
         when(summaryService.summarize(any(), any(), any(), any(), eq(score), eq(34),
                 eq(RiskTolerance.MODERATE), any(Instant.class))).thenReturn(summary);
 
@@ -92,19 +98,20 @@ class AnalysisOrchestratorServiceTest {
         );
         BigDecimal allocation = new BigDecimal("25000.50");
         var response = service.analyze(new AnalyzeRequest(
-                "INFY.NS", null, 34, RiskTolerance.MODERATE, allocation
+                "INFY-EQ", null, 34, RiskTolerance.MODERATE, allocation
         ), "person@example.com");
 
-        assertEquals(VerificationStatus.YAHOO_LISTING_MATCH, response.identity().status());
+        assertEquals(VerificationStatus.EXCHANGE_LISTING_MATCH, response.identity().status());
         assertEquals("INFY", response.identity().matchedSymbol());
         assertEquals(34, response.age());
         assertEquals(RiskTolerance.MODERATE, response.riskTolerance());
         assertEquals(allocation, response.allocationAmount());
-        assertEquals(new BigDecimal("100.00"), response.fundamentals().marketCapCr());
+        assertFalse(response.fundamentals().available());
 
         ArgumentCaptor<IdentityResult> identity = ArgumentCaptor.forClass(IdentityResult.class);
         verify(scoringService).score(identity.capture(), any(FundamentalsResult.class),
                 eq(market), eq(news), eq(34), eq(RiskTolerance.MODERATE), any(Instant.class));
-        assertEquals(VerificationStatus.YAHOO_LISTING_MATCH, identity.getValue().status());
+        assertEquals(VerificationStatus.EXCHANGE_LISTING_MATCH, identity.getValue().status());
+        verify(fundamentalsRepository, org.mockito.Mockito.never()).findLatestBySymbol("INFY");
     }
 }

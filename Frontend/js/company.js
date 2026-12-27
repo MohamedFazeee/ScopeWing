@@ -18,7 +18,7 @@
   const personalizedContext = document.getElementById("personalized-context");
   let chartCompany = company;
   let chartPriceSeries = null;
-  let chartDataSource = "PREVIEW_FALLBACK";
+  let chartDataSource = null;
 
   function addMetric(label, value, hint) {
     const card = document.createElement("article");
@@ -76,43 +76,32 @@
       });
     }
     const button = document.getElementById("watchlist-button");
-    button.dataset.symbol = symbol;
-    button.setAttribute("aria-label", "Add " + symbol + " to your watchlist");
+    const listingSymbol = String(symbol).replace(/-(EQ|BE|BL|BZ)$/i, "");
+    button.dataset.symbol = listingSymbol;
+    button.setAttribute("aria-label", "Add " + listingSymbol + " to your watchlist");
   }
 
-  function renderLiveFundamentals(fundamentals, assetType) {
-    const values = fundamentals || {};
-    const type = String(assetType || "").toUpperCase();
-    const isEtf = type === "ETF";
-    const notApplicable = type === "INDEX" ? "Not applicable for index"
-      : ["FUT", "MCX", "COMMODITY"].includes(type) ? "Not applicable for commodity/future" : null;
-    const marketCap = Number(values.marketCap);
+  function renderMarketMetrics(quote) {
     const formatValue = function (value, decimals, suffix) {
       const number = Number(value);
       return value == null || !Number.isFinite(number) ? "N/A" : number.toFixed(decimals) + (suffix || "");
     };
-    const capText = notApplicable || isEtf || values.marketCap == null || !Number.isFinite(marketCap)
-      ? "N/A"
-      : "₹" + (marketCap / 10000000).toLocaleString("en-IN", { maximumFractionDigits: 2 }) + " Cr";
     metrics.replaceChildren();
     [
-      ["Market cap", capText],
-      ["P/E ratio", notApplicable || isEtf ? "N/A" : formatValue(values.peRatio, 2)],
-      ["P/B ratio", notApplicable || isEtf ? "N/A" : formatValue(values.pbRatio, 2)],
-      ["ROE", notApplicable || isEtf ? "N/A" : formatValue(values.roePct, 2, "%")],
-      ["Debt / equity", notApplicable || isEtf ? "N/A" : formatValue(values.debtToEquity, 2)]
+      ["Open", formatValue(quote && quote.open, 2)],
+      ["Day high", formatValue(quote && quote.dayHigh, 2)],
+      ["Day low", formatValue(quote && quote.dayLow, 2)],
+      ["Previous close", formatValue(quote && quote.previousClose, 2)],
+      ["Volume", quote && Number.isFinite(Number(quote.latestVolume))
+        ? Number(quote.latestVolume).toLocaleString("en-IN") : "N/A"]
     ].forEach(function (entry) {
-      const notApplicableForEtf = isEtf
-        && ["Market cap", "P/B ratio", "ROE", "Debt / equity"].includes(entry[0]);
-      addMetric(entry[0], entry[1], notApplicable || notApplicableForEtf
-        ? notApplicable || "Not applicable for ETFs"
-        : entry[1] === "N/A" ? "Not reported by Yahoo Finance" : "Yahoo Finance · live");
+      addMetric(entry[0], entry[1], entry[1] === "N/A" ? "Not available from live quote" : "Current session");
     });
   }
 
-  function renderUnavailableFundamentals(hint) {
+  function renderUnavailableMetrics(hint) {
     metrics.replaceChildren();
-    ["Market cap", "P/E ratio", "P/B ratio", "ROE", "Debt / equity"].forEach(function (label) {
+    ["Open", "Day high", "Day low", "Previous close", "Volume"].forEach(function (label) {
       addMetric(label, "N/A", hint);
     });
   }
@@ -132,7 +121,7 @@
     const change = document.getElementById("company-change");
     change.textContent = message;
     change.classList.remove("negative", "positive");
-    renderUnavailableFundamentals("No verified live value available");
+    renderUnavailableMetrics("No live quote available");
     document.querySelector(".chart-card").classList.add("hidden");
     chartCompany = null;
     chartPriceSeries = null;
@@ -158,91 +147,46 @@
   }
 
   function renderCompany() {
-    document.title = (company ? company.name : "Company not in preview") + " | ScopeWing";
+    document.title = (company ? company.name : query || "Company research") + " | ScopeWing";
     if (!company) {
       name.textContent = query ? "Checking listing for " + query : "Choose a company";
-      mark.textContent = "—";
+      mark.textContent = query ? query.slice(0, 3).toUpperCase() : "—";
       verify.className = "badge badge-muted";
       verify.textContent = query ? "Listing lookup pending" : "Listing status pending";
       document.getElementById("company-meta").textContent = query
-        ? "Checking supported NSE/BSE ticker mappings and available market data."
+        ? "Resolving the exchange listing and live market data."
         : "Search a company name or ticker from the Home page.";
       setMarketDataStatus(query ? "Checking live data" : "Search for a company",
-        query ? "No sample prices or ratios are substituted while live market data loads."
-          : "Search a listed company to load market data and available fundamentals.",
+        query ? "Live market data is loading; unavailable values are not estimated."
+          : "Search a listed company to load live market data.",
         query ? "Loading" : "Ready", "badge-muted");
       document.getElementById("company-price").textContent = "—";
       document.getElementById("company-volume").textContent = "Volume unavailable";
       document.getElementById("company-change").textContent = "Market quote loading";
-      ["Market cap", "P/E ratio", "P/B ratio", "ROE", "Debt / equity"].forEach(function (label) { addMetric(label, "Not available", "No verified data"); });
-      addListItem("Ticker mapping and a market quote are checked against the supported listed-company set.");
-      addListItem("Financial ratios are not supplied by the market-price feed and remain unavailable without verified company disclosures.");
-      renderSignal("Fundamentals and filings unavailable", "A quote lookup does not verify company fundamentals, identity or official announcements.", "NOT CHECKED", "badge-muted", "https://www.nseindia.com/companies-listing/corporate-filings-announcements", "Check NSE filings ↗");
-      renderSignal("No matched official announcements", "A blank result is not evidence that no filing exists. Check the exchange's official company page.", "VERIFY SOURCE", "badge-amber", "https://www.bseindia.com/corporates/ann.html", "Check BSE filings ↗");
+      renderUnavailableMetrics("Waiting for live quote");
+      addListItem("The exchange instrument listing and current quote are checked before market values are shown.");
       document.querySelector(".chart-card").classList.add("hidden");
       lock.classList.add("hidden");
       return;
     }
     mark.textContent = company.symbol.slice(0, 3);
     name.textContent = company.name;
-    if (company.syntheticIdentity) {
-      verify.textContent = "Synthetic demo · not a real issuer";
-      verify.className = "badge badge-amber";
-      document.getElementById("company-meta").textContent = company.exchange + " · " + company.sector + " · Synthetic preview";
-      document.querySelector(".quote-label").textContent = "Illustrative price";
-      document.getElementById("company-price").textContent = window.ScopeWing.formatINR(company.price);
-      document.getElementById("company-volume").textContent = "Volume " + company.volume + " · sample";
-      const change = document.getElementById("company-change");
-      change.textContent = (company.change >= 0 ? "+" : "") + company.change.toFixed(2) + "% sample";
-      change.classList.toggle("negative", company.change < 0);
-      change.classList.toggle("positive", company.change >= 0);
-      addMetric("Market cap", "₹" + company.cap.toLocaleString("en-IN", { maximumFractionDigits: 0 }) + " Cr", "Synthetic demo");
-      addMetric("P/E ratio", company.pe.toFixed(1), "Synthetic demo");
-      addMetric("P/B ratio", company.pb.toFixed(1), "Synthetic demo");
-      addMetric("ROE", company.roe.toFixed(1) + "%", "Synthetic demo");
-      addMetric("Debt / equity", company.debt.toFixed(2), "Synthetic demo");
-      addListItem("This is a fictional demonstration issuer; all market figures and classification are synthetic.");
-      addListItem("Synthetic example data is not a real market event or company disclosure.");
-      setMarketDataStatus("Synthetic preview", "Fictional issuer and sample values are shown for interface demonstration only.",
-        "Preview Data", "badge-amber");
-      document.querySelector(".chart-card").classList.remove("hidden");
-      document.querySelector(".chart-card .section-heading .badge").textContent = "Preview Data";
-      document.querySelector(".chart-card .section-heading .badge").className = "badge badge-amber";
-      document.querySelector(".chart-card .eyebrow").textContent = "Synthetic demo activity";
-      document.querySelector(".chart-footnote").textContent =
-        "Synthetic sample chart for interface demonstration; it does not reflect exchange prices.";
-      window.ScopeWingChart.draw(document.getElementById("price-chart"), company);
-      chartCompany = company;
-      chartPriceSeries = null;
-      chartDataSource = "PREVIEW_FALLBACK";
-    } else {
-      verify.textContent = "Checking live ticker";
-      verify.className = "badge badge-muted";
-      document.getElementById("company-meta").textContent = company.exchange + " · " + company.sector + " · Live quote loading";
-      document.querySelector(".quote-label").textContent = "Latest price";
-      document.getElementById("company-price").textContent = "—";
-      document.getElementById("company-volume").textContent = "Volume loading";
-      document.getElementById("company-change").textContent = "Market quote loading";
-      renderUnavailableFundamentals("Loading Yahoo Finance fundamentals");
-      addListItem("Live market data is being checked. Verify company identity and disclosures through official exchange filings.");
-      setMarketDataStatus("Checking live data", "No sample prices or ratios are substituted while live market data loads.",
-        "Loading", "badge-muted");
-      chartCompany = null;
-      chartPriceSeries = null;
-    }
+    verify.textContent = "Checking live listing";
+    verify.className = "badge badge-muted";
+    document.getElementById("company-meta").textContent = company.exchange + " · " + company.symbol + " · Live quote loading";
+    document.querySelector(".quote-label").textContent = "Live price";
+    document.getElementById("company-price").textContent = "—";
+    document.getElementById("company-volume").textContent = "Volume loading";
+    document.getElementById("company-change").textContent = "Market quote loading";
+    renderUnavailableMetrics("Waiting for live quote");
+    addListItem("Live market data is loading. Verify company identity and disclosures through official exchange filings.");
+    setMarketDataStatus("Checking live data", "Live values are shown only after a quote is returned.",
+      "Loading", "badge-muted");
+    chartCompany = null;
+    chartPriceSeries = null;
     renderSignal("Exchange / regulator filings", "Open the official exchange announcement page and verify company-specific disclosures directly.", "OFFICIAL SOURCE", "badge-green", company.exchange === "BSE" ? "https://www.bseindia.com/corporates/ann.html" : "https://www.nseindia.com/companies-listing/corporate-filings-announcements", "Exchange filings ↗");
-    if (company.syntheticIdentity) {
-      renderSignal("Company news feed", "This is a synthetic demonstration issuer; no real-company news search is performed.", "PREVIEW ONLY", "badge-amber");
-    }
-    if (company.syntheticIdentity && company.spike) {
-      renderSignal("Illustrative volume spike", "This simulated example has no matched announcement in the preview data. It is not a real market event or a finding of suspicious activity.", "SAMPLE ONLY", "badge-red");
-    }
     const spikeList = document.getElementById("spike-list");
     spikeList.replaceChildren();
-    if (company.syntheticIdentity && company.spike) {
-      const chip = document.createElement("span"); chip.className = "spike-chip"; chip.textContent = "Sample session 23 · simulated volume increase · verify source"; spikeList.appendChild(chip);
-    }
-    if (!company.syntheticIdentity) renderWatchlistAction(company.symbol);
   }
 
   async function renderPersonalized() {
@@ -334,41 +278,17 @@
   });
 
   async function loadLiveMarketData() {
-    if (!query || (company && company.syntheticIdentity)) return;
+    if (!query) return;
     try {
       const requestedSymbol = company ? company.symbol : query;
       const quote = await window.ScopeWing.api("/api/market/" + encodeURIComponent(requestedSymbol));
-      const isLive = ["LIVE_YAHOO", "LIVE_ANGEL_ONE"].includes(quote.dataSource);
+      const isLive = quote.dataSource === "LIVE_ANGEL_ONE";
       if (!company) {
         document.title = (quote.companyName || query) + " | ScopeWing";
         name.textContent = quote.companyName || query;
         mark.textContent = (quote.symbol || query).slice(0, 3).toUpperCase();
       }
-      if (!isLive) {
-        setMarketDataStatus("Preview fallback", "Live data is unavailable; no sample prices or ratios are substituted.",
-          "Preview Data", "badge-amber");
-        if (company || quote.exchange) {
-          verify.textContent = "Live quote unavailable";
-          verify.className = "badge badge-amber";
-          document.getElementById("company-meta").textContent = (quote.exchange || company.exchange)
-            + " · " + (quote.symbol || company.symbol) + " · Preview fallback";
-        } else {
-          verify.textContent = "Listing not matched";
-          verify.className = "badge badge-muted";
-          document.getElementById("company-meta").textContent = "No supported listing or live quote was found for this search.";
-        }
-        clearUnavailableQuote("Live quote unavailable");
-        const fallbackAssetType = String(quote.assetType || "").toUpperCase();
-        if (["ETF", "INDEX", "FUT", "MCX", "COMMODITY"].includes(fallbackAssetType)) {
-          renderLiveFundamentals(null, fallbackAssetType);
-        }
-        summary.replaceChildren();
-        addListItem("Current market data could not be verified. No illustrative values are shown for this listing.");
-        const chartBadge = document.querySelector(".chart-card .section-heading .badge");
-        chartBadge.textContent = "Preview Data";
-        chartBadge.className = "badge badge-amber";
-        return;
-      }
+      if (!isLive) throw new Error("No live exchange quote was returned.");
       const displayCompany = {
         name: quote.companyName || (company ? company.name : query),
         symbol: quote.symbol || (company ? company.symbol : query),
@@ -378,25 +298,21 @@
         change: Number(quote.changePct || 0),
         spike: false
       };
-      const providerName = quote.source || (quote.dataSource === "LIVE_ANGEL_ONE"
-        ? "Angel One SmartAPI" : "Yahoo Finance");
-      const badgeLabel = ["INDEX", "FUT", "MCX"].includes(displayCompany.assetType)
-        ? displayCompany.assetType
-        : displayCompany.assetType === "ETF" ? "ETF" : displayCompany.exchange;
+      const instrumentLabel = displayCompany.assetType === "EQUITY" ? "EQ" : displayCompany.assetType;
       document.title = displayCompany.name + " | ScopeWing";
       name.textContent = displayCompany.name;
       mark.textContent = displayCompany.symbol.slice(0, 3).toUpperCase();
-      verify.textContent = badgeLabel + " · " + providerName;
+      verify.textContent = displayCompany.exchange + " · " + instrumentLabel;
       verify.className = "badge badge-green";
       document.getElementById("company-meta").textContent = displayCompany.exchange + " · "
-        + displayCompany.symbol + " · " + displayCompany.assetType + " · " + providerName;
-      renderLiveFundamentals(quote.fundamentals, displayCompany.assetType);
+        + displayCompany.symbol + " · Live Market Data";
+      renderMarketMetrics(quote);
       if (displayCompany.exchange && ["EQUITY", "ETF"].includes(displayCompany.assetType)) {
         renderWatchlistAction(displayCompany.symbol);
       }
       summary.replaceChildren();
-      addListItem("The displayed quote and daily candles are from " + providerName + " and may be delayed.");
-      addListItem("Financial ratios show Yahoo Finance values where reported; unavailable items are marked N/A.");
+      addListItem("The displayed quote and daily candles are live market data; check the exchange for authoritative information.");
+      addListItem("Company fundamentals are not included in the live quote.");
       addListItem("A statistical price or volume outlier is a prompt to verify sources, not proof of a cause or wrongdoing.");
       const spikeList = document.getElementById("spike-list");
       spikeList.replaceChildren();
@@ -409,13 +325,13 @@
         : "No statistical outlier detected in the displayed period.";
       spikeList.appendChild(spikeChip);
       setMarketDataStatus("Live market data",
-        providerName + " prices and daily candles; Yahoo Finance fundamentals are used for equities.",
+        "Current price, session values and daily candles from the live exchange feed.",
         quote.cacheStatus === "STALE" ? "Latest Market Data · cached" : "Latest Market Data",
         "badge-green");
       const chartBadge = document.querySelector(".chart-card .section-heading .badge");
       chartBadge.textContent = "Live Data";
       chartBadge.className = "badge badge-green";
-      document.querySelector(".quote-label").textContent = "Latest " + providerName + " price";
+      document.querySelector(".quote-label").textContent = "Live price";
       document.getElementById("company-price").textContent = quote.latestPrice == null
         ? "—" : window.ScopeWing.formatINR(quote.latestPrice);
       document.getElementById("company-volume").textContent = Number(quote.latestVolume || 0) > 0
@@ -427,32 +343,16 @@
       change.classList.toggle("positive", quote.changePct != null && Number(quote.changePct) >= 0);
       const hasHistory = priceSeries.length > 0;
       document.querySelector(".chart-card").classList.toggle("hidden", !hasHistory);
-      document.querySelector(".chart-card .eyebrow").textContent = "Market activity · " + quote.source;
+      document.querySelector(".chart-card .eyebrow").textContent = "Market activity";
       if (hasHistory) {
         const legend = document.querySelectorAll(".chart-legend span");
         if (legend[2]) legend[2].textContent = "Amber dot: statistical outlier";
         if (legend[3]) legend[3].classList.add("hidden");
       }
       document.querySelector(".chart-footnote").textContent = hasHistory
-        ? "Daily history from " + quote.source + " through " + quote.latestTradeDate
-          + ". Data may be delayed; check the linked exchange for authoritative information."
+        ? "Daily history through " + quote.latestTradeDate
+          + ". Check the exchange for authoritative information."
         : "Live quote is available, but daily chart history was not returned.";
-      if (quote.sourceUrl) {
-        let sourceUrl;
-        try { sourceUrl = new URL(quote.sourceUrl); } catch (_error) { sourceUrl = null; }
-        if (sourceUrl && (sourceUrl.protocol === "https:" || sourceUrl.protocol === "http:")) {
-          let sourceLink = document.querySelector(".quote-source");
-          if (!sourceLink) {
-            sourceLink = document.createElement("a");
-            sourceLink.className = "quote-source";
-            sourceLink.target = "_blank";
-            sourceLink.rel = "noopener noreferrer";
-            document.querySelector(".quote-block").appendChild(sourceLink);
-          }
-          sourceLink.href = sourceUrl.href;
-          sourceLink.textContent = "Source ↗";
-        }
-      }
       if (hasHistory) {
         chartCompany = displayCompany;
         chartPriceSeries = priceSeries;
@@ -464,7 +364,7 @@
       }
     } catch (error) {
       setMarketDataStatus("Market data unavailable",
-        "Live lookup failed (" + error.message + "); no sample prices or ratios are substituted.",
+        "Live lookup failed (" + error.message + "). No estimated or sample values are shown.",
         "Data unavailable", "badge-muted");
       clearUnavailableQuote("Quote unavailable");
       const chartBadge = document.querySelector(".chart-card .section-heading .badge");
@@ -488,7 +388,6 @@
 
   async function loadCompanyNews() {
     if (!query) return;
-    if (company && company.syntheticIdentity) return;
     try {
       const result = await window.ScopeWing.api("/api/news/company?company=" + encodeURIComponent(query));
       if (result.items && result.items.length) {

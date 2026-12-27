@@ -2,7 +2,7 @@ package com.scopewing.model;
 
 public enum VerificationStatus {
     VERIFIED_LISTED("Verified Listed"),
-    YAHOO_LISTING_MATCH("Yahoo Listing Match"),
+    EXCHANGE_LISTING_MATCH("Exchange Listing Match"),
     UNLISTED("Unlisted"),
     LOOKALIKE_ALERT("Lookalike Alert"),
     NOT_FOUND("Not Found");

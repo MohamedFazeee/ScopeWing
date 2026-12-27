@@ -3,7 +3,6 @@ package com.scopewing.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scopewing.dto.AnalyzeRequest;
 import com.scopewing.dto.AnalyzeResponse;
-import com.scopewing.dto.CompanyFundamentalsDto;
 import com.scopewing.dto.FundamentalsResult;
 import com.scopewing.dto.IdentityResult;
 import com.scopewing.dto.MarketActivityResult;
@@ -23,6 +22,8 @@ import com.scopewing.repository.PriceDailyRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
 import java.time.Instant;
 import java.util.List;
@@ -80,12 +81,24 @@ public class AnalysisOrchestratorService {
         String reportId = UUID.randomUUID().toString();
 
         IdentityResult identity = identityService.verify(request.query(), request.cin());
-        MarketQuoteResponse yahooQuote = null;
-        boolean isYahooListingMatch = identity.status() == VerificationStatus.YAHOO_LISTING_MATCH;
-        if (identity.status() == VerificationStatus.NOT_FOUND || isYahooListingMatch) {
-            yahooQuote = marketDataService.getQuote(request.query());
-            if (!isYahooListingMatch && "LIVE_YAHOO".equals(yahooQuote.dataSource())) {
-                identity = yahooListingMatch(request.query(), yahooQuote, now);
+        boolean marketQuoteLoaded = false;
+        if (identity.status() == VerificationStatus.NOT_FOUND) {
+            try {
+                MarketQuoteResponse liveQuote = marketDataService.getQuote(request.query());
+                marketQuoteLoaded = true;
+                if ("LIVE_ANGEL_ONE".equals(liveQuote.dataSource())) {
+                    identity = exchangeListingMatch(request.query(), liveQuote, now);
+                }
+            } catch (ResponseStatusException ex) {
+                if (ex.getStatusCode() != HttpStatus.NOT_FOUND) {
+                    throw ex;
+                }
+            }
+        }
+        if (identity.status() == VerificationStatus.VERIFIED_LISTED
+                || identity.status() == VerificationStatus.EXCHANGE_LISTING_MATCH) {
+            if (!marketQuoteLoaded) {
+                marketDataService.getQuote(identity.matchedSymbol());
             }
         }
 
@@ -102,7 +115,9 @@ public class AnalysisOrchestratorService {
 
         boolean syntheticData = identity.synthetic();
 
-        if (identity.status() == VerificationStatus.VERIFIED_LISTED || identity.status() == VerificationStatus.UNLISTED) {
+        if (identity.status() == VerificationStatus.VERIFIED_LISTED
+                || identity.status() == VerificationStatus.UNLISTED
+                || identity.status() == VerificationStatus.EXCHANGE_LISTING_MATCH) {
             String symbol = identity.matchedSymbol();
             CompanyRecord matchedCompany = new CompanyRecord(
                     symbol, identity.matchedCin(), identity.matchedName(),
@@ -110,23 +125,28 @@ public class AnalysisOrchestratorService {
                     identity.synthetic(), identity.sourceName(), identity.sourceUrl(), now
             );
 
-            fundamentals = loadFundamentals(symbol);
+            fundamentals = identity.status() == VerificationStatus.EXCHANGE_LISTING_MATCH
+                    ? FundamentalsResult.unavailable("Live quote data does not include company fundamentals.")
+                    : loadFundamentals(symbol);
             syntheticData = syntheticData || fundamentals.synthetic();
 
             List<AnnouncementRecord> announcements = List.of();
             boolean officialDbChecked = false;
             try {
-                announcements = announcementRepository.findBySymbolOrderByPublishedDesc(symbol);
+                announcements = announcementRepository.findBySymbolOrderByPublishedDesc(symbol).stream()
+                        .filter(announcement -> !announcement.synthetic())
+                        .toList();
                 officialDbChecked = true;
-                syntheticData = syntheticData || announcements.stream().anyMatch(AnnouncementRecord::synthetic);
             } catch (Exception ex) {
                 log.warn("Announcement DB unavailable for symbol {}: {}", symbol, ex.getClass().getSimpleName());
             }
 
             List<PriceDailyRecord> prices = List.of();
             try {
-                prices = priceDailyRepository.findBySymbolOrderByDateAsc(symbol);
-                syntheticData = syntheticData || prices.stream().anyMatch(PriceDailyRecord::synthetic);
+                prices = priceDailyRepository.findBySymbolOrderByDateAsc(symbol).stream()
+                        .filter(price -> !price.synthetic())
+                        .filter(price -> "Live Market Data".equalsIgnoreCase(price.sourceName()))
+                        .toList();
             } catch (Exception ex) {
                 log.warn("Price DB unavailable for symbol {}: {}", symbol, ex.getClass().getSimpleName());
             }
@@ -140,24 +160,6 @@ public class AnalysisOrchestratorService {
             );
 
             news = newsAnalysisService.checkNews(matchedCompany, announcements, officialDbChecked, now);
-        } else if (identity.status() == VerificationStatus.YAHOO_LISTING_MATCH && yahooQuote != null) {
-            MarketQuoteResponse matchedQuote = yahooQuote;
-            String matchedSymbol = identity.matchedSymbol();
-            CompanyRecord matchedCompany = new CompanyRecord(
-                    matchedSymbol, null, identity.matchedName(), identity.exchange(),
-                    "YAHOO_LISTING_MATCH", false, identity.sourceName(), identity.sourceUrl(), now
-            );
-            fundamentals = yahooFundamentals(matchedQuote.fundamentals(), matchedQuote.sourceUrl(), now);
-            List<PriceDailyRecord> prices = matchedQuote.priceSeries().stream()
-                    .map(point -> new PriceDailyRecord(
-                            matchedSymbol, point.date(), point.open(), point.high(), point.low(),
-                            point.close(), point.volume(), false, "Yahoo Finance", matchedQuote.sourceUrl()
-                    ))
-                    .toList();
-            marketActivity = anomalyAnalysisService.analyze(
-                    prices, List.of(), false, "Official announcements not verified", now
-            );
-            news = newsAnalysisService.checkNews(matchedCompany, List.of(), false, now);
         }
 
         ScoreBreakdown score = scoringService.score(
@@ -214,6 +216,9 @@ public class AnalysisOrchestratorService {
             }
 
             FundamentalsRecord f = opt.get();
+            if (f.synthetic()) {
+                return FundamentalsResult.unavailable("Imported fundamentals are not available for this listing.");
+            }
             return new FundamentalsResult(
                     true,
                     f.periodLabel(),
@@ -224,8 +229,8 @@ public class AnalysisOrchestratorService {
                     f.roePct(),
                     f.revenueGrowthYoyPct(),
                     f.netMarginPct(),
-                    f.synthetic() ? "Synthetic test fundamentals — for demo verification only." : "Imported fundamentals record.",
-                    f.synthetic(),
+                    "Imported fundamentals record.",
+                    false,
                     f.sourceName(),
                     f.sourceUrl(),
                     f.fetchedAt()
@@ -236,54 +241,23 @@ public class AnalysisOrchestratorService {
         }
     }
 
-    private static IdentityResult yahooListingMatch(String query, MarketQuoteResponse quote, Instant checkedAt) {
+    private static IdentityResult exchangeListingMatch(String query, MarketQuoteResponse quote, Instant checkedAt) {
+        String matchedSymbol = quote.symbol().replaceFirst("(?i)-(EQ|BE|BL|BZ)$", "");
         return new IdentityResult(
-                VerificationStatus.YAHOO_LISTING_MATCH,
-                VerificationStatus.YAHOO_LISTING_MATCH.getLabel(),
+                VerificationStatus.EXCHANGE_LISTING_MATCH,
+                VerificationStatus.EXCHANGE_LISTING_MATCH.getLabel(),
                 query,
-                quote.symbol(),
+                matchedSymbol,
                 quote.companyName(),
                 null,
                 quote.exchange(),
                 null,
-                "Yahoo Finance maps this ticker to an NSE/BSE equity; this is not exchange or regulator verification.",
+                "The symbol matches an exchange instrument listing; company registration details are not verified.",
                 false,
                 false,
-                "Yahoo Finance Symbol Search",
-                quote.sourceUrl(),
+                "Live Market Data",
+                null,
                 checkedAt
-        );
-    }
-
-    private static FundamentalsResult yahooFundamentals(
-            CompanyFundamentalsDto fundamentals, String sourceUrl, Instant fetchedAt
-    ) {
-        if (fundamentals == null) {
-            return FundamentalsResult.unavailable("Yahoo Finance fundamentals are not available for this ticker.");
-        }
-        boolean hasValues = fundamentals.marketCap() != null || fundamentals.peRatio() != null
-                || fundamentals.pbRatio() != null || fundamentals.debtToEquity() != null
-                || fundamentals.roePct() != null;
-        if (!hasValues) {
-            return FundamentalsResult.unavailable("Yahoo Finance fundamentals are not available for this ticker.");
-        }
-        return new FundamentalsResult(
-                true,
-                "Latest Yahoo Finance",
-                fundamentals.marketCap() == null ? null
-                        : fundamentals.marketCap().divide(java.math.BigDecimal.valueOf(10_000_000), 2,
-                                java.math.RoundingMode.HALF_UP),
-                fundamentals.peRatio(),
-                fundamentals.pbRatio(),
-                fundamentals.debtToEquity(),
-                fundamentals.roePct(),
-                null,
-                null,
-                "Yahoo Finance fundamentals; unavailable ratios remain blank.",
-                false,
-                "Yahoo Finance",
-                sourceUrl,
-                fetchedAt
         );
     }
 

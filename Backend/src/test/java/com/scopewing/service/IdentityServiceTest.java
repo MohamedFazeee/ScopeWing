@@ -61,32 +61,32 @@ class IdentityServiceTest {
     }
 
     @Test
-    void yahooListingMatchIsNotPromotedToExchangeVerification() {
-        CompanyRecord yahooMatch = new CompanyRecord(
-                "INFY", null, "Infosys Limited", "NSE", "YAHOO_LISTING_MATCH",
-                false, "Yahoo Finance Symbol Search", null, NOW
+    void exchangeListingMatchDoesNotClaimCompanyRegistrationVerification() {
+        CompanyRecord exchangeMatch = new CompanyRecord(
+                "INFY", null, "Infosys Limited", "NSE", "ANGEL_LISTING_MATCH",
+                false, "Live Market Data", null, NOW
         );
 
         IdentityResult result = service.verifyAgainstCatalog(
-                "INFY", null, List.of(yahooMatch), 0.85, NOW
+                "INFY", null, List.of(exchangeMatch), 0.85, NOW
         );
 
-        assertEquals(VerificationStatus.YAHOO_LISTING_MATCH, result.status());
-        assertEquals("Yahoo Finance Symbol Search", result.sourceName());
+        assertEquals(VerificationStatus.EXCHANGE_LISTING_MATCH, result.status());
+        assertEquals("Live Market Data", result.sourceName());
         assertFalse(result.synthetic());
     }
 
     @Test
     void exchangeSuffixMatchesOnlyTheCorrespondingListing() {
-        CompanyRecord yahooMatch = new CompanyRecord(
+        CompanyRecord exchangeMatch = new CompanyRecord(
                 "IRCTC", null, "Indian Railway Catering & Tourism Corporation Limited",
-                "NSE", "YAHOO_LISTING_MATCH", false, "Yahoo Finance Symbol Search", null, NOW
+                "NSE", "ANGEL_LISTING_MATCH", false, "Live Market Data", null, NOW
         );
 
-        IdentityResult nse = service.verifyAgainstCatalog("IRCTC.NS", null, List.of(yahooMatch), 0.85, NOW);
-        IdentityResult bse = service.verifyAgainstCatalog("IRCTC.BO", null, List.of(yahooMatch), 0.85, NOW);
+        IdentityResult nse = service.verifyAgainstCatalog("IRCTC.NS", null, List.of(exchangeMatch), 0.85, NOW);
+        IdentityResult bse = service.verifyAgainstCatalog("IRCTC.BO", null, List.of(exchangeMatch), 0.85, NOW);
 
-        assertEquals(VerificationStatus.YAHOO_LISTING_MATCH, nse.status());
+        assertEquals(VerificationStatus.EXCHANGE_LISTING_MATCH, nse.status());
         assertEquals(VerificationStatus.NOT_FOUND, bse.status());
     }
 

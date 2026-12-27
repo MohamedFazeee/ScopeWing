@@ -44,15 +44,15 @@ class WatchlistServiceTest {
     }
 
     @Test
-    void yahooListingMatchesCanBeSavedForTheSignedInUser() {
+    void exchangeListingMatchesCanBeSavedForTheSignedInUser() {
         WatchlistService service = new WatchlistService(userRepository, companyRepository, watchlistRepository);
         UserAccount user = mock(UserAccount.class);
         when(userRepository.findByEmail("person@example.com")).thenReturn(Optional.of(user));
         when(user.getId()).thenReturn(17L);
         when(user.getEmail()).thenReturn("person@example.com");
         when(companyRepository.findBySymbol("INFY")).thenReturn(Optional.of(new CompanyRecord(
-                "INFY", null, "Infosys Limited", "NSE", "YAHOO_LISTING_MATCH",
-                false, "Yahoo Finance Symbol Search", null, null
+                "INFY", null, "Infosys Limited", "NSE", "ANGEL_LISTING_MATCH",
+                false, "Live Market Data", null, null
         )));
         List<WatchlistItemDto> saved = List.of(
                 new WatchlistItemDto("INFY", "Infosys Limited", "NSE", null)

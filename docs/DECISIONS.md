@@ -7,7 +7,7 @@ Approved during pre-build review (2026-12-25):
 3. **Database & Synthetic Seed Data**:
    - MySQL 8 schema in `database/schema.sql` includes `users`, `companies`, `market_data`, `news_alerts`, `audit_reports`, and `company_fundamentals`. Account passwords are BCrypt hashes; audit reports are associated with their authenticated owner.
    - Clearly-labelled synthetic seed CSVs live in `Backend/src/main/resources/data/synthetic/` and are only loaded when `SCOPEWING_IMPORT_SYNTHETIC_DATA=true`. Every synthetic record is flagged `is_synthetic=true` and `source='SYNTHETIC_TEST_DATA'`.
-   - Yahoo Finance search resolves only NSE/BSE equity tickers (`.NS` / `.BO`); chart history and quote-summary fundamentals are fetched with allowlisted HTTPS and Yahoo cookie/crumb handling. Quotes and fundamentals use a 2–5 minute in-memory cache, with MySQL price caching where available. Synthetic records are never sent to Yahoo, and market responses explicitly distinguish `LIVE_YAHOO` from `PREVIEW_FALLBACK`; unavailable live ratios remain `N/A`.
+   - Authenticated Angel One SmartAPI session data is used for live quotes and daily candles. NSE/BSE trading symbols and tokens are resolved from the Angel One Scrip Master; quotes use a short in-memory TTL and daily candles are cached in MySQL. Unavailable live data is returned as an error rather than replaced with synthetic values.
 4. **Approved Dependencies**:
    - Spring Boot 3.5.0 starters: `web`, `validation`, `jdbc`, `data-jpa`, `security`, `test`
    - `io.jsonwebtoken:jjwt` for signed stateless access tokens; production containers require `JWT_SECRET`

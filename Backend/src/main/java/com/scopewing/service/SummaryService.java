@@ -189,9 +189,9 @@ public class SummaryService {
         }
 
         StringBuilder sb = new StringBuilder();
-        if (identity.status() == VerificationStatus.YAHOO_LISTING_MATCH) {
+        if (identity.status() == VerificationStatus.EXCHANGE_LISTING_MATCH) {
             sb.append(String.format(Locale.ROOT,
-                    "%s (%s, %s) was matched by Yahoo Finance symbol search; this is not exchange or regulator verification. ",
+                    "%s (%s, %s) was matched to an exchange instrument listing; company registration details are not verified. ",
                     identity.matchedName(), identity.matchedSymbol(), identity.exchange()));
         } else {
             sb.append(String.format(Locale.ROOT,

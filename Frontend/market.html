@@ -28,7 +28,7 @@
         <h1>Market overview</h1>
         <p class="page-intro">A source-aware snapshot to help you choose a company to research.</p>
       </div>
-      <span class="badge badge-muted" id="market-live-status">Loading Yahoo data…</span>
+      <span class="badge badge-muted" id="market-live-status">Loading live data…</span>
     </div>
 
     <section class="card market-search-card" aria-labelledby="market-search-title">
@@ -58,7 +58,7 @@
             <h3>NIFTY 50</h3>
             <p>Broad-market index representing 50 large, liquid NSE-listed companies.</p>
           </div>
-          <a class="inline-link" href="https://www.nseindia.com/market-data/live-market-indices" target="_blank" rel="noopener noreferrer">View NSE indices ↗</a>
+          <a class="inline-link" href="/company.html?q=NIFTY">Open live index data →</a>
         </article>
         <article class="card index-card">
           <span class="index-symbol">S30</span>
@@ -67,10 +67,10 @@
             <h3>S&amp;P BSE SENSEX</h3>
             <p>Large-company benchmark index for the BSE-listed equity market.</p>
           </div>
-          <a class="inline-link" href="https://www.bseindia.com/markets/MarketInfo/Indices.aspx" target="_blank" rel="noopener noreferrer">View BSE indices ↗</a>
+          <a class="inline-link" href="/company.html?q=SENSEX">Open live index data →</a>
         </article>
       </div>
-      <p class="chart-footnote">Index prices are not supplied by the company quote feed. Follow the exchange links for current index values.</p>
+      <p class="chart-footnote">Select an index to load its live quote and available daily history.</p>
     </section>
 
     <section class="market-sectors-section" aria-labelledby="sectors-title">
@@ -82,9 +82,9 @@
     </section>
 
     <section class="market-summary-grid" aria-label="Market snapshot summary">
-      <article class="metric-card"><span class="metric-label">Yahoo quote coverage</span><strong id="market-covered">—</strong><span class="metric-hint">of selected listings</span></article>
-      <article class="metric-card"><span class="metric-label">Advancing</span><strong class="positive" id="market-gainers">—</strong><span class="metric-hint">Yahoo-sourced daily change</span></article>
-      <article class="metric-card"><span class="metric-label">Declining</span><strong class="negative" id="market-decliners">—</strong><span class="metric-hint">Yahoo-sourced daily change</span></article>
+      <article class="metric-card"><span class="metric-label">Live quote coverage</span><strong id="market-covered">—</strong><span class="metric-hint">of selected listings</span></article>
+      <article class="metric-card"><span class="metric-label">Advancing</span><strong class="positive" id="market-gainers">—</strong><span class="metric-hint">daily change</span></article>
+      <article class="metric-card"><span class="metric-label">Declining</span><strong class="negative" id="market-decliners">—</strong><span class="metric-hint">daily change</span></article>
       <article class="metric-card"><span class="metric-label">Statistical outliers</span><strong class="warning-text" id="market-outliers">—</strong><span class="metric-hint">30-day context · not a misconduct finding</span></article>
     </section>
 
@@ -107,11 +107,11 @@
       <div id="market-data-message" class="market-data-message hidden" role="status" aria-live="polite"></div>
       <div class="table-scroll">
         <table class="data-table market-table">
-          <thead><tr><th>Company</th><th>Symbol</th><th class="numeric">Latest price</th><th class="numeric">Change</th><th class="numeric">30-day range</th><th>30-day activity</th><th>Source</th><th></th></tr></thead>
-          <tbody id="market-rows"><tr><td colspan="8" class="market-empty">Loading Yahoo Finance quotes…</td></tr></tbody>
+          <thead><tr><th>Company</th><th>Symbol</th><th class="numeric">Latest price</th><th class="numeric">Change</th><th class="numeric">30-day range</th><th>30-day activity</th><th>Data</th><th></th></tr></thead>
+          <tbody id="market-rows"><tr><td colspan="8" class="market-empty">Loading live market quotes…</td></tr></tbody>
         </table>
       </div>
-      <p class="chart-footnote">Yahoo Finance quotes may be delayed. Ranges and outliers use the available 30-day history; an outlier is a prompt to verify, not a conclusion.</p>
+      <p class="chart-footnote">Ranges and outliers use the available 30-day history; an outlier is a prompt to verify, not a conclusion.</p>
     </section>
   </main>
 

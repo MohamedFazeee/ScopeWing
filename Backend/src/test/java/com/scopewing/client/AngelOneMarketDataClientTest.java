@@ -33,7 +33,8 @@ class AngelOneMarketDataClientTest {
         when(httpClient.postJsonResponse(any(), anyString(), anyMap())).thenReturn(
                 new AllowlistedHttpClient.HttpResponseData(200,
                         "{\"status\":true,\"data\":{\"fetched\":[{\"symbolToken\":\"123\","
-                                + "\"ltp\":\"120.50\",\"close\":\"119.00\",\"percentChange\":\"1.26\","
+                                + "\"ltp\":\"120.50\",\"open\":\"118.00\",\"high\":\"121.00\","
+                                + "\"low\":\"117.00\",\"close\":\"119.00\",\"percentChange\":\"1.26\","
                                 + "\"volume\":456}]}}",
                         List.of()),
                 new AllowlistedHttpClient.HttpResponseData(200,
@@ -49,10 +50,13 @@ class AngelOneMarketDataClientTest {
         var candles = client.fetchDailyHistory(instrument, "INFY");
 
         assertEquals("120.50", quote.latestPrice().toPlainString());
+        assertEquals("118.00", quote.open().toPlainString());
+        assertEquals("121.00", quote.dayHigh().toPlainString());
+        assertEquals("117.00", quote.dayLow().toPlainString());
         assertEquals("1.26", quote.changePct().toPlainString());
         assertEquals(456L, quote.volume());
         assertEquals(1, candles.size());
         assertEquals(LocalDate.of(2026, 1, 5), candles.get(0).tradeDate());
-        assertEquals("Angel One SmartAPI", candles.get(0).sourceName());
+        assertEquals("Live Market Data", candles.get(0).sourceName());
     }
 }

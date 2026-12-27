@@ -20,8 +20,34 @@ public record MarketQuoteResponse(
         boolean synthetic,
         List<PricePointDto> priceSeries,
         CompanyFundamentalsDto fundamentals,
-        String assetType
+        String assetType,
+        BigDecimal open,
+        BigDecimal dayHigh,
+        BigDecimal dayLow
 ) {
+    public MarketQuoteResponse(
+            String symbol,
+            String companyName,
+            String exchange,
+            BigDecimal latestPrice,
+            BigDecimal previousClose,
+            BigDecimal changePct,
+            long latestVolume,
+            LocalDate latestTradeDate,
+            String source,
+            String dataSource,
+            String sourceUrl,
+            String cacheStatus,
+            boolean synthetic,
+            List<PricePointDto> priceSeries,
+            CompanyFundamentalsDto fundamentals,
+            String assetType
+    ) {
+        this(symbol, companyName, exchange, latestPrice, previousClose, changePct, latestVolume, latestTradeDate,
+                source, dataSource, sourceUrl, cacheStatus, synthetic, priceSeries, fundamentals, assetType,
+                null, null, null);
+    }
+
     public MarketQuoteResponse(
             String symbol,
             String companyName,
@@ -40,6 +66,7 @@ public record MarketQuoteResponse(
             CompanyFundamentalsDto fundamentals
     ) {
         this(symbol, companyName, exchange, latestPrice, previousClose, changePct, latestVolume, latestTradeDate,
-                source, dataSource, sourceUrl, cacheStatus, synthetic, priceSeries, fundamentals, "EQUITY");
+                source, dataSource, sourceUrl, cacheStatus, synthetic, priceSeries, fundamentals, "EQUITY",
+                null, null, null);
     }
 }

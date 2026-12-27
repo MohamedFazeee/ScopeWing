@@ -48,7 +48,7 @@ public class AngelOneAuthService {
         this.objectMapper = objectMapper;
         this.properties = properties;
         if (!isConfigured()) {
-            log.info("Angel One SmartAPI credentials are missing; Yahoo Finance remains active.");
+            log.info("Live market data credentials are missing; market quote and search endpoints are unavailable.");
         }
     }
 

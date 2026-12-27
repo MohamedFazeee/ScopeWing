@@ -88,7 +88,7 @@ public class CompanyRepository {
         );
     }
 
-    public void insertYahooListingIfAbsent(CompanyRecord record) {
+    public void insertListingIfAbsent(CompanyRecord record) {
         jdbcTemplate.update(
                 """
                 INSERT IGNORE INTO companies

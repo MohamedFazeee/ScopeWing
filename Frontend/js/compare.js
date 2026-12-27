@@ -16,11 +16,11 @@
 
   const metrics = [
     { label: "Price", value: function (quote) { return quote.latestPrice; }, format: formatPrice },
-    { label: "Market Cap", value: function (quote) { return quote.fundamentals && quote.fundamentals.marketCap; }, format: formatMarketCap },
-    { label: "P/E Ratio", value: function (quote) { return quote.fundamentals && quote.fundamentals.peRatio; }, format: function (value) { return formatNumber(value, 2); } },
-    { label: "P/B Ratio", value: function (quote) { return quote.fundamentals && quote.fundamentals.pbRatio; }, format: function (value) { return formatNumber(value, 2); } },
-    { label: "ROE", value: function (quote) { return quote.fundamentals && quote.fundamentals.roePct; }, format: function (value) { return formatNumber(value, 2, "%"); } },
-    { label: "Debt / Equity", value: function (quote) { return quote.fundamentals && quote.fundamentals.debtToEquity; }, format: function (value) { return formatNumber(value, 2); } }
+    { label: "Open", value: function (quote) { return quote.open; }, format: formatPrice },
+    { label: "Day high", value: function (quote) { return quote.dayHigh; }, format: formatPrice },
+    { label: "Day low", value: function (quote) { return quote.dayLow; }, format: formatPrice },
+    { label: "Previous close", value: function (quote) { return quote.previousClose; }, format: formatPrice },
+    { label: "Volume", value: function (quote) { return quote.latestVolume; }, format: function (value) { return formatNumber(value, 0); } }
   ];
 
   function formatNumber(value, decimals, suffix) {
@@ -35,12 +35,6 @@
   function formatPrice(value) {
     const number = Number(value);
     return value == null || !Number.isFinite(number) ? "N/A" : window.ScopeWing.formatINR(number);
-  }
-
-  function formatMarketCap(value) {
-    const number = Number(value);
-    if (value == null || !Number.isFinite(number)) return "N/A";
-    return "₹" + (number / 10000000).toLocaleString("en-IN", { maximumFractionDigits: 2 }) + " Cr";
   }
 
   function showMessage(text, success) {
@@ -128,7 +122,7 @@
     status.className = "compare-chip-source";
     status.textContent = company.loading ? "Loading quote…" : company.error
       ? "Quote unavailable" : company.quote && isLive(company.quote)
-        ? (company.quote.source || "Live market data") : "Preview fallback";
+        ? "Live market data" : "Quote unavailable";
     details.append(name, symbol, status);
     chip.appendChild(details);
 
@@ -149,23 +143,12 @@
     if (company.loading || company.error || !company.quote || !isLive(company.quote)) {
       return "N/A";
     }
-
-    function isLive(quote) {
-      return quote && ["LIVE_YAHOO", "LIVE_ANGEL_ONE"].includes(quote.dataSource);
-    }
-    const assetType = String(company.quote.assetType || "").toUpperCase();
-    if (assetType === "INDEX") {
-      return "Not applicable for index";
-    }
-    if (["FUT", "MCX", "COMMODITY"].includes(assetType)) {
-      return "Not applicable for commodity/future";
-    }
-    if (assetType === "ETF"
-        && ["Market Cap", "P/B Ratio", "ROE", "Debt / Equity"].includes(metric.label)) {
-      return "Not applicable for ETFs";
-    }
     const value = metric.value(company.quote);
     return metric.format(value);
+  }
+
+  function isLive(quote) {
+    return quote && quote.dataSource === "LIVE_ANGEL_ONE";
   }
 
   function renderComparison() {
@@ -219,7 +202,7 @@
         const cell = document.createElement("td");
         const value = metricValue(company, metric);
         cell.textContent = value;
-        if (value === "N/A" || value.startsWith("Not applicable")) cell.className = "metric-na";
+        if (value === "N/A") cell.className = "metric-na";
         row.appendChild(cell);
       });
       body.appendChild(row);

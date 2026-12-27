@@ -7,12 +7,13 @@ ScopeWing helps retail investors research Indian listed companies through live m
 ## Features
 
 - Dynamic NSE/BSE company search and autocomplete
-- Yahoo Finance quotes, 30-day price history, and available financial ratios, cached in MySQL
+- Authenticated live NSE/BSE quotes, session metrics, and daily candles through Angel One SmartAPI
 - Company headlines from Google News RSS
 - Personal Details profile and saved watchlist
 - Per-stock suitability check using investor age, allocation amount, and risk tolerance
 - Market overview with indices, sectors, and quote coverage
 - Side-by-side comparison of two or three companies
+- No sample market values are substituted when live data is unavailable
 - Responsive White & Violet interface
 
 ## Technology

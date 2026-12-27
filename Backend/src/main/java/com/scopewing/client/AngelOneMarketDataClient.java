@@ -78,7 +78,6 @@ public class AngelOneMarketDataClient {
         JsonNode root = post(CANDLE_URI, body, "Angel One daily candles for " + instrument.symbol());
         JsonNode candles = root.path("data");
         if (!candles.isArray()) return List.of();
-        String sourceUrl = "https://smartapi.angelone.in/";
         List<PriceDailyRecord> records = new ArrayList<>();
         for (JsonNode candle : candles) {
             if (!candle.isArray() || candle.size() < 6) continue;
@@ -89,7 +88,7 @@ public class AngelOneMarketDataClient {
             BigDecimal close = decimal(candle.path(4));
             if (date == null || open == null || high == null || low == null || close == null) continue;
             records.add(new PriceDailyRecord(marketSymbol, date, open, high, low, close,
-                    candle.path(5).asLong(0), false, "Angel One SmartAPI", sourceUrl));
+                    candle.path(5).asLong(0), false, "Live Market Data", null));
         }
         records.sort(Comparator.comparing(PriceDailyRecord::tradeDate));
         return List.copyOf(records);
@@ -127,7 +126,16 @@ public class AngelOneMarketDataClient {
                     .divide(previousClose, 2, java.math.RoundingMode.HALF_UP);
         }
         long volume = quote.path("volume").asLong(quote.path("tradeVolume").asLong(0));
-        return new AngelQuote(ltp, previousClose, changePct, volume, LocalDate.now(INDIA_ZONE));
+        return new AngelQuote(
+                ltp,
+                previousClose,
+                changePct,
+                volume,
+                LocalDate.now(INDIA_ZONE),
+                decimal(quote.path("open")),
+                decimal(quote.path("high")),
+                decimal(quote.path("low"))
+        );
     }
 
     private static BigDecimal decimal(JsonNode node) {
@@ -163,6 +171,19 @@ public class AngelOneMarketDataClient {
             BigDecimal previousClose,
             BigDecimal changePct,
             long volume,
-            LocalDate tradeDate
-    ) {}
+            LocalDate tradeDate,
+            BigDecimal open,
+            BigDecimal dayHigh,
+            BigDecimal dayLow
+    ) {
+        public AngelQuote(
+                BigDecimal latestPrice,
+                BigDecimal previousClose,
+                BigDecimal changePct,
+                long volume,
+                LocalDate tradeDate
+        ) {
+            this(latestPrice, previousClose, changePct, volume, tradeDate, null, null, null);
+        }
+    }
 }

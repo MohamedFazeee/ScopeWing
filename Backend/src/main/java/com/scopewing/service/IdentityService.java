@@ -40,7 +40,9 @@ public class IdentityService {
         Instant now = Instant.now();
         List<CompanyRecord> companies;
         try {
-            companies = companyRepository.findAll();
+            companies = companyRepository.findAll().stream()
+                    .filter(company -> !company.synthetic())
+                    .toList();
         } catch (Exception ex) {
             return new IdentityResult(
                     VerificationStatus.NOT_FOUND,
@@ -195,8 +197,9 @@ public class IdentityService {
         VerificationStatus status;
         if ("UNLISTED".equalsIgnoreCase(company.status())) {
             status = VerificationStatus.UNLISTED;
-        } else if ("YAHOO_LISTING_MATCH".equalsIgnoreCase(company.status())) {
-            status = VerificationStatus.YAHOO_LISTING_MATCH;
+        } else if (company.status() != null
+                && company.status().toUpperCase(Locale.ROOT).endsWith("_LISTING_MATCH")) {
+            status = VerificationStatus.EXCHANGE_LISTING_MATCH;
         } else {
             status = VerificationStatus.VERIFIED_LISTED;
         }
