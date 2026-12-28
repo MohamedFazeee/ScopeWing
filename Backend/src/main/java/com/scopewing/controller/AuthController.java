@@ -2,13 +2,10 @@ package com.scopewing.controller;
 
 import com.scopewing.dto.AuthResponse;
 import com.scopewing.dto.LoginRequest;
-import com.scopewing.dto.MessageResponse;
-import com.scopewing.dto.OtpVerificationRequest;
 import com.scopewing.dto.RegisterRequest;
 import com.scopewing.dto.UserDto;
 import com.scopewing.dto.UserProfileRequest;
 import com.scopewing.service.AuthService;
-import com.scopewing.service.EmailOtpService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -25,23 +22,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
-    private final EmailOtpService emailOtpService;
 
-    public AuthController(AuthService authService, EmailOtpService emailOtpService) {
+    public AuthController(AuthService authService) {
         this.authService = authService;
-        this.emailOtpService = emailOtpService;
-    }
-
-    @PostMapping("/send-otp")
-    public MessageResponse sendOtp(@Valid @RequestBody RegisterRequest request) {
-        emailOtpService.sendOtp(request);
-        return new MessageResponse("Verification code sent. It expires in 5 minutes.");
-    }
-
-    @PostMapping("/verify-otp")
-    @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse verifyOtp(@Valid @RequestBody OtpVerificationRequest request) {
-        return emailOtpService.verifyOtp(request);
     }
 
     @PostMapping("/register")

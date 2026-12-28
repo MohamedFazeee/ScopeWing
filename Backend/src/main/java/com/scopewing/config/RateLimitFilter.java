@@ -92,8 +92,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if ("/api/analyze".equals(path)) {
             return "analysis";
         }
-        if ("/api/auth/login".equals(path) || "/api/auth/register".equals(path)
-                || "/api/auth/send-otp".equals(path) || "/api/auth/verify-otp".equals(path)) {
+        if ("/api/auth/login".equals(path) || "/api/auth/register".equals(path)) {
             return "authentication";
         }
         return null;
