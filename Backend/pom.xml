@@ -23,8 +23,8 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <commons-text.version>1.13.0</commons-text.version>
         <commons-math3.version>3.6.1</commons-math3.version>
-        <opennlp.version>2.3.3</opennlp.version>
-        <jsoup.version>1.18.3</jsoup.version>
+        <opennlp.version>2.5.14</opennlp.version>
+        <jsoup.version>1.24.1</jsoup.version>
     </properties>
 
     <dependencies>

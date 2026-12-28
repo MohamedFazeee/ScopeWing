@@ -14,8 +14,8 @@ Approved during pre-build review (2026-12-25):
    - `mysql-connector-j` (runtime)
    - `org.apache.commons:commons-text:1.13.0` (Jaro-Winkler similarity)
    - `org.apache.commons:commons-math3:3.6.1` (descriptive statistics / Z-score)
-   - `org.apache.opennlp:opennlp-tools:2.3.3` (tokenization for hype/NLP checks)
-   - `org.jsoup:jsoup:1.18.3` (safe HTML text extraction from allowlisted feeds)
+   - `org.apache.opennlp:opennlp-tools:2.5.14` (tokenization for hype/NLP checks)
+   - `org.jsoup:jsoup:1.24.1` (safe HTML text extraction from allowlisted feeds)
    - Pure HTML5 `<canvas>` chart (zero external CDN assets)
    - In-memory sliding-window rate limiter (10 req/min/IP for login, registration and `/api/analyze`)
    - Public pages never request investor details. Profile-aware analysis and report retrieval require an authenticated Bearer JWT.
