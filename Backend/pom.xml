@@ -18,13 +18,13 @@
     <description>AI-Powered Corporate Due Diligence &amp; Investment Risk Analysis for NSE/BSE</description>
 
     <properties>
-        <java.version>25</java.version>
-        <maven.compiler.release>25</maven.compiler.release>
+        <java.version>17</java.version>
+        <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <commons-text.version>1.13.0</commons-text.version>
         <commons-math3.version>3.6.1</commons-math3.version>
-        <opennlp.version>2.5.14</opennlp.version>
-        <jsoup.version>1.24.1</jsoup.version>
+        <opennlp.version>2.3.3</opennlp.version>
+        <jsoup.version>1.18.3</jsoup.version>
     </properties>
 
     <dependencies>
@@ -47,6 +47,10 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
         <dependency>
             <groupId>io.jsonwebtoken</groupId>

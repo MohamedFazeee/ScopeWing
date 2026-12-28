@@ -36,10 +36,23 @@ public class AuthService {
         if (userRepository.existsByEmail(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists.");
         }
-        ensureBcryptLength(request.password());
         UserAccount user = new UserAccount(
-                request.fullName().trim(), email, passwordEncoder.encode(request.password()));
+                request.fullName().trim(), email, hashPassword(request.password()));
         return createSession(userRepository.save(user));
+    }
+
+    AuthResponse completeVerifiedRegistration(String fullName, String email, String passwordHash) {
+        String normalizedEmail = normalizeEmail(email);
+        if (userRepository.existsByEmail(normalizedEmail)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists.");
+        }
+        UserAccount user = new UserAccount(fullName.trim(), normalizedEmail, passwordHash);
+        return createSession(userRepository.save(user));
+    }
+
+    String hashPassword(String password) {
+        ensureBcryptLength(password);
+        return passwordEncoder.encode(password);
     }
 
     @Transactional(readOnly = true)
@@ -81,7 +94,7 @@ public class AuthService {
         return new AuthResponse(jwtService.createToken(user.getEmail()), UserDto.from(user));
     }
 
-    private static String normalizeEmail(String email) {
+    static String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 

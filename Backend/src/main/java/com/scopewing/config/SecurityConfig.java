@@ -27,7 +27,8 @@ public class SecurityConfig {
                 .httpBasic(basic -> basic.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/auth/register", "/api/auth/login", "/api/health",
+                        .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/send-otp",
+                                "/api/auth/verify-otp", "/api/health",
                                 "/", "/*.html",
                                 "/css/**", "/js/**", "/favicon.ico").permitAll()
                         .requestMatchers("/api/auth/me", "/api/analyze", "/api/reports/**",

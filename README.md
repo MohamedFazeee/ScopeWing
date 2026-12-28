@@ -18,7 +18,7 @@ ScopeWing helps retail investors research Indian listed companies through live m
 
 ## Technology
 
-- Java 25 and Spring Boot
+- Java 17 and Spring Boot
 - MySQL 8
 - HTML, CSS, and vanilla JavaScript
 
@@ -26,7 +26,7 @@ ScopeWing helps retail investors research Indian listed companies through live m
 
 ### Requirements
 
-- Java 25
+- Java 17 or later
 - MySQL 8
 
 1. Create the database:
