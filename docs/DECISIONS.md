@@ -3,7 +3,7 @@
 Approved during pre-build review (2026-12-25):
 
 1. **Repository Layout**: Spring Boot service in `Backend/` serves static HTML, CSS and vanilla JavaScript authored in `Frontend/`; Maven packages the frontend into the app's `/static` classpath (same origin, no CORS needed).
-2. **Java & Build**: Targets Java 17 (`<maven.compiler.release>17</maven.compiler.release>` and Java 17 Docker images). Local builds use installed JDK 25 + Maven Wrapper (`Backend/mvnw.cmd`).
+2. **Java & Build**: Targets Java 25 (`<maven.compiler.release>25</maven.compiler.release>` and Java 25 Docker images). Local builds use the Maven Wrapper (`Backend/mvnw.cmd`).
 3. **Database & Synthetic Seed Data**:
    - MySQL 8 schema in `database/schema.sql` includes `users`, `companies`, `market_data`, `news_alerts`, `audit_reports`, and `company_fundamentals`. Account passwords are BCrypt hashes; audit reports are associated with their authenticated owner.
    - Clearly-labelled synthetic seed CSVs live in `Backend/src/main/resources/data/synthetic/` and are only loaded when `SCOPEWING_IMPORT_SYNTHETIC_DATA=true`. Every synthetic record is flagged `is_synthetic=true` and `source='SYNTHETIC_TEST_DATA'`.
