@@ -31,7 +31,7 @@ public class SecurityConfig {
                                 "/", "/*.html",
                                 "/css/**", "/js/**", "/favicon.ico").permitAll()
                         .requestMatchers("/api/auth/me", "/api/analyze", "/api/reports/**",
-                                "/api/watchlist/**").authenticated()
+                                "/api/watchlist/**", "/api/personalised-check").authenticated()
                         .requestMatchers("/api/market/**", "/api/news/**", "/api/companies/**").permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, exception) -> {

@@ -11,11 +11,7 @@
   const news = document.getElementById("company-news");
   const metrics = document.getElementById("company-metrics");
   const summary = document.getElementById("company-summary");
-  const lock = document.getElementById("personalized-lock");
-  const riskPanel = document.getElementById("personalized-risk");
-  const personalCheckForm = document.getElementById("personal-check-form");
-  const personalCheckMessage = document.getElementById("personal-check-message");
-  const personalizedContext = document.getElementById("personalized-context");
+  const personalizedLink = document.getElementById("personalised-check-link");
   let chartCompany = company;
   let chartPriceSeries = null;
   let chartDataSource = null;
@@ -99,6 +95,39 @@
     });
   }
 
+  function updatePersonalizedCheckLink(symbol) {
+    const rawTicker = String(symbol || "");
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(rawTicker)) {
+      document.getElementById("personalised-check-cta").classList.add("hidden");
+      return;
+    }
+    document.getElementById("personalised-check-cta").classList.remove("hidden");
+    const ticker = rawTicker.replace(/-(EQ|BE|BL|BZ)$/i, "");
+    const destination = "/personalised-check.html?symbol=" + encodeURIComponent(ticker);
+    personalizedLink.href = window.ScopeWing.getToken()
+      ? destination
+      : "/login.html?returnUrl=" + encodeURIComponent(destination);
+  }
+
+  async function renderFundamentalMetrics(symbol) {
+    try {
+      const fundamentals = await window.ScopeWing.api(
+        "/api/market/" + encodeURIComponent(symbol) + "/fundamentals");
+      const source = fundamentals.available
+        ? (fundamentals.sourceName || "Imported fundamentals")
+          + (fundamentals.periodLabel ? " · " + fundamentals.periodLabel : "")
+        : "No imported fundamentals available";
+      addMetric("Market cap", fundamentals.marketCapCr == null
+        ? "N/A" : window.ScopeWing.formatINR(Number(fundamentals.marketCapCr) * 10000000, true),
+      source + (fundamentals.available ? " · ₹ Cr source value" : ""));
+      addMetric("P/E ratio", fundamentals.peRatio == null
+        ? "N/A" : Number(fundamentals.peRatio).toFixed(2), source);
+    } catch (error) {
+      addMetric("Market cap", "N/A", "Fundamentals unavailable: " + error.message);
+      addMetric("P/E ratio", "N/A", "Fundamentals unavailable: " + error.message);
+    }
+  }
+
   function renderUnavailableMetrics(hint) {
     metrics.replaceChildren();
     ["Open", "Day high", "Day low", "Previous close", "Volume"].forEach(function (label) {
@@ -166,7 +195,6 @@
       renderUnavailableMetrics("Waiting for live quote");
       addListItem("The exchange instrument listing and current quote are checked before market values are shown.");
       document.querySelector(".chart-card").classList.add("hidden");
-      lock.classList.add("hidden");
       return;
     }
     mark.textContent = company.symbol.slice(0, 3);
@@ -188,94 +216,6 @@
     const spikeList = document.getElementById("spike-list");
     spikeList.replaceChildren();
   }
-
-  async function renderPersonalized() {
-    if (!window.ScopeWing.getToken()) return;
-    lock.classList.add("hidden");
-    riskPanel.classList.remove("hidden");
-  }
-
-  function setPersonalCheckMessage(text, success) {
-    personalCheckMessage.textContent = text;
-    personalCheckMessage.classList.toggle("success", Boolean(success));
-    personalCheckMessage.classList.remove("hidden");
-  }
-
-  personalCheckForm.addEventListener("submit", async function (event) {
-    event.preventDefault();
-    if (!personalCheckForm.reportValidity()) return;
-    if (!company && !query) {
-      setPersonalCheckMessage("Choose a company before running a personalized check.", false);
-      return;
-    }
-    const values = Object.fromEntries(new FormData(personalCheckForm).entries());
-    const requestBody = {
-      query: company ? company.symbol : query,
-      age: Number(values.age),
-      allocationAmount: Number(values.allocationAmount),
-      risk: values.risk
-    };
-    const button = personalCheckForm.querySelector("button[type=submit]");
-    button.disabled = true;
-    button.textContent = "Analyzing…";
-    personalCheckMessage.classList.add("hidden");
-    personalizedContext.classList.add("hidden");
-    const pillars = document.getElementById("risk-pillars");
-    const evidenceRoot = document.getElementById("risk-evidence");
-    pillars.replaceChildren();
-    evidenceRoot.replaceChildren();
-    try {
-      const report = await window.ScopeWing.api("/api/analyze", {
-        method: "POST",
-        body: requestBody
-      });
-      const score = report.score || {};
-      document.getElementById("score-pill").textContent = score.totalScore == null ? "Unavailable" : score.totalScore + " / 100";
-      [
-        ["Fundamentals", score.fundamentalsDeducted || 0, 30],
-        ["Market activity", score.marketActivityDeducted || 0, 35],
-        ["Promotion risk", score.promotionRiskDeducted || 0, 25],
-        ["Profile context", score.profileMismatchDeducted || 0, 10]
-      ].forEach(function (entry) {
-        const card = document.createElement("article"); card.className = "risk-pillar";
-        const heading = document.createElement("h3"); heading.textContent = entry[0];
-        const value = document.createElement("strong"); value.textContent = "−" + entry[1] + " / " + entry[2];
-        const note = document.createElement("p"); note.textContent = "Points deducted · see evidence below";
-        card.append(heading, value, note); pillars.appendChild(card);
-      });
-      (score.evidence || []).forEach(function (entry) {
-        const row = document.createElement("div"); row.className = "evidence-row";
-        const finding = document.createElement("span"); finding.textContent = (entry.pillar || "Signal") + ": " + (entry.finding || entry.ruleId || "Reviewed");
-        const points = document.createElement("strong"); points.textContent = entry.pointsDeducted ? "−" + entry.pointsDeducted : "0";
-        row.append(finding, points); evidenceRoot.appendChild(row);
-      });
-      const riskLabel = values.risk === "CONSERVATIVE" ? "Low"
-        : values.risk === "AGGRESSIVE" ? "High" : "Moderate";
-      personalizedContext.textContent = "Scenario: age " + requestBody.age + " · "
-        + window.ScopeWing.formatINR(requestBody.allocationAmount) + " allocation · " + riskLabel
-        + " risk. Allocation is recorded as scenario context and does not change the company-level signal score.";
-      personalizedContext.classList.remove("hidden");
-      const summaryText = report.summary && report.summary.text;
-      if (summaryText) setPersonalCheckMessage(summaryText, true);
-      else setPersonalCheckMessage(score.note || "Check complete. Review the score and evidence below.", true);
-      const reports = window.ScopeWing.listLocal("scopewing.reports");
-      const reportIdentity = report.identity || {};
-      reports.unshift({
-        reportId: report.reportId,
-        symbol: reportIdentity.matchedSymbol || (company ? company.symbol : query),
-        name: reportIdentity.matchedName || (company ? company.name : query),
-        generatedAt: report.generatedAt,
-        score: score.totalScore
-      });
-      window.ScopeWing.storeLocal("scopewing.reports", reports.slice(0, 30));
-    } catch (error) {
-      document.getElementById("score-pill").textContent = "Unavailable";
-      setPersonalCheckMessage("Personalized scoring could not complete this check: " + error.message, false);
-    } finally {
-      button.disabled = false;
-      button.textContent = "Analyze for this profile";
-    }
-  });
 
   async function loadLiveMarketData() {
     if (!query) return;
@@ -307,6 +247,8 @@
       document.getElementById("company-meta").textContent = displayCompany.exchange + " · "
         + displayCompany.symbol + " · Live Market Data";
       renderMarketMetrics(quote);
+      updatePersonalizedCheckLink(displayCompany.symbol);
+      await renderFundamentalMetrics(displayCompany.symbol);
       if (displayCompany.exchange && ["EQUITY", "ETF"].includes(displayCompany.assetType)) {
         renderWatchlistAction(displayCompany.symbol);
       }
@@ -412,7 +354,7 @@
   }
 
   renderCompany();
-  renderPersonalized();
+  updatePersonalizedCheckLink(company ? company.symbol : query);
   loadLiveMarketData();
   loadCompanyNews();
   window.addEventListener("resize", function () {

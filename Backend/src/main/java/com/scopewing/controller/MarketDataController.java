@@ -1,6 +1,8 @@
 package com.scopewing.controller;
 
 import com.scopewing.dto.MarketQuoteResponse;
+import com.scopewing.dto.CompanyFundamentalsDto;
+import com.scopewing.service.CompanyFundamentalsService;
 import com.scopewing.service.MarketDataService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,13 +14,20 @@ import org.springframework.web.bind.annotation.RestController;
 public class MarketDataController {
 
     private final MarketDataService marketDataService;
+    private final CompanyFundamentalsService fundamentalsService;
 
-    public MarketDataController(MarketDataService marketDataService) {
+    public MarketDataController(MarketDataService marketDataService, CompanyFundamentalsService fundamentalsService) {
         this.marketDataService = marketDataService;
+        this.fundamentalsService = fundamentalsService;
     }
 
     @GetMapping("/{symbol}")
     public MarketQuoteResponse getQuote(@PathVariable String symbol) {
         return marketDataService.getQuote(symbol);
+    }
+
+    @GetMapping("/{symbol}/fundamentals")
+    public CompanyFundamentalsDto getFundamentals(@PathVariable String symbol) {
+        return fundamentalsService.getFundamentals(symbol);
     }
 }

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#FFFFFF"><title>Personalised Check | ScopeWing</title><link rel="stylesheet" href="/css/style.css"></head>
+<body>
+  <header class="topbar"><a class="brand" href="/"><span>Scope<span class="brand-light">Wing</span></span></a><button class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button><nav class="main-nav"><a href="/">Home</a><a href="/market.html">Market</a><a href="/compare.html">Compare</a><a href="/#about">About</a></nav><a class="nav-auth" href="/login.html" data-auth-link>Login</a></header>
+  <main class="page-shell personalised-page">
+    <div class="breadcrumb"><a href="/">Home</a><span>/</span><a id="company-breadcrumb" href="/company.html">Company</a><span>/</span><span>Personalised Check</span></div>
+    <div class="page-title-row"><div><p class="eyebrow">Your saved preferences</p><h1>Personalised Check</h1><p class="page-intro">An explainable comparison of your saved preferences with available company metrics.</p></div><span class="badge badge-muted" id="check-status">Loading live data</span></div>
+    <p id="check-message" class="form-message hidden" role="status" aria-live="polite"></p>
+    <section class="card personalised-company-card">
+      <div class="personalised-company-heading"><div class="company-symbol" id="check-mark">—</div><div><h2 id="check-company-name">Loading company…</h2><p id="check-symbol">—</p></div></div>
+      <div class="personalised-live-values"><div><span>Live price</span><strong id="check-price">—</strong></div><div><span>Today's volume</span><strong id="check-volume">—</strong></div></div>
+    </section>
+    <section class="card personalised-score-card">
+      <div class="personalised-score-heading"><div><p class="eyebrow">Profile comparison</p><h2>Overall Score</h2></div><span class="match-badge badge-muted" id="match-label">Calculating</span></div>
+      <div class="score-meter"><div class="score-meter-track" role="progressbar" id="score-progress" aria-label="Personalised match score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="score-fill"></span></div><strong id="overall-score">—<small> / 100</small></strong></div>
+      <p class="small-muted" id="score-context">Each of four checks contributes equally. Partial checks receive half credit when preferences or metric data are missing; review each reason before interpreting the score.</p>
+    </section>
+    <section class="personalised-factors-section"><div class="section-heading compact-heading"><div><p class="eyebrow">What drove your score</p><h2>Factor-by-factor breakdown</h2></div></div><div class="personalised-factors" id="personalised-factors"></div></section>
+    <p class="fundamentals-source-note" id="fundamentals-source-note"></p>
+    <div class="personalised-actions"><a class="button button-outline" id="back-company-link" href="/company.html">← Back to Company</a><a class="button button-outline" href="/profile.html">Update Profile</a><button class="button button-primary" id="add-watchlist-button" type="button">＋ Add to Watchlist</button></div>
+    <p class="disclaimer personalised-disclaimer"><strong>Educational use only.</strong> This rules-based comparison is not investment advice or a recommendation to buy, sell, or hold. Angel One live quotes provide price and session volume; market capitalization and P/E, when available, are from the identified imported fundamentals source and may not be live.</p>
+  </main>
+  <footer class="footer"><div class="footer-top"><a class="brand" href="/"><span>Scope<span class="brand-light">Wing</span></span></a></div><p class="disclaimer">Verify company data and disclosures independently through official exchange sources.</p></footer>
+  <script src="/js/data.js"></script><script src="/js/common.js"></script><script src="/js/personalised-check.js"></script>
+</body>
+</html>

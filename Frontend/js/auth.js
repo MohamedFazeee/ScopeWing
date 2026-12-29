@@ -5,6 +5,13 @@
   const message = document.getElementById("auth-error");
   const tabs = document.querySelectorAll("[data-auth-mode]");
 
+  function getReturnUrl() {
+    const candidate = new URLSearchParams(location.search).get("returnUrl");
+    if (!candidate || !candidate.startsWith("/") || candidate.startsWith("//")) return "/profile.html";
+    const destination = new URL(candidate, location.origin);
+    return destination.origin === location.origin ? destination.pathname + destination.search + destination.hash : "/profile.html";
+  }
+
   function showMessage(text) {
     message.textContent = text;
     message.classList.remove("hidden");
@@ -30,7 +37,7 @@
       const result = await window.ScopeWing.api(endpoint, { method: "POST", body: body });
       if (!result.token || !result.user) throw new Error("The account service returned an incomplete session.");
       window.ScopeWing.setSession(result);
-      location.href = "/profile.html";
+      location.href = getReturnUrl();
     } catch (error) {
       showMessage(error.message + (error.message.includes("fetch") ? " Check that the ScopeWing backend is running." : ""));
     } finally {
@@ -49,5 +56,5 @@
     submit(signupForm, "/api/auth/register");
   });
 
-  if (window.ScopeWing.getToken()) location.replace("/profile.html");
+  if (window.ScopeWing.getToken()) location.replace(getReturnUrl());
 })();

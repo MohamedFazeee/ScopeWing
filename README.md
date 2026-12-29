@@ -9,8 +9,8 @@ ScopeWing helps retail investors research Indian listed companies through live m
 - Dynamic NSE/BSE company search and autocomplete
 - Authenticated live NSE/BSE quotes, session metrics, and daily candles through Angel One SmartAPI
 - Company headlines from Google News RSS
-- Personal Details profile and saved watchlist
-- Per-stock suitability check using investor age, allocation amount, and risk tolerance
+- Personal profile preferences and saved watchlist
+- Authenticated per-stock personalised checks comparing saved limits with live Angel One price/volume and available imported fundamentals
 - Market overview with indices, sectors, and quote coverage
 - Side-by-side comparison of two or three companies
 - No sample market values are substituted when live data is unavailable
@@ -36,6 +36,8 @@ ScopeWing helps retail investors research Indian listed companies through live m
    ```
 
    The application initializes its tables on startup.
+
+   For an existing database, apply `database/migrations/V5__add_personalised_check_preferences.sql` before deploying this version. The migration adds optional per-user price, market-cap, P/E, and daily-volume preferences.
 
 2. Set the database environment variables in PowerShell. Use your own local MySQL password; do not add it to source control.
 

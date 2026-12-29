@@ -70,6 +70,24 @@ class AuthServiceTest {
     }
 
     @Test
+    void savesPersonalisedCheckPreferencesWithProfile() {
+        AuthService service = new AuthService(userRepository, passwordEncoder, jwtService);
+        UserAccount user = new UserAccount("Investor", "person@example.com", "bcrypt-hash");
+        when(userRepository.findByEmail("person@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.save(any(UserAccount.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var updated = service.updateProfile("person@example.com", new UserProfileRequest(
+                "Investor", null, null, null, null, null,
+                new java.math.BigDecimal("250"), new java.math.BigDecimal("1000"),
+                new java.math.BigDecimal("30"), 50000L));
+
+        assertEquals(new java.math.BigDecimal("250"), updated.preferredMaxPrice());
+        assertEquals(new java.math.BigDecimal("1000"), updated.preferredMinMarketCapCr());
+        assertEquals(new java.math.BigDecimal("30"), updated.preferredMaxPeRatio());
+        assertEquals(50000L, updated.preferredMinDailyVolume());
+    }
+
+    @Test
     void clearsBlankOptionalPersonalDetails() {
         AuthService service = new AuthService(userRepository, passwordEncoder, jwtService);
         UserAccount user = new UserAccount("Investor Name", "person@example.com", "bcrypt-hash");

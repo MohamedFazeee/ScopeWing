@@ -96,7 +96,11 @@
       city: values.city,
       state: values.state,
       address: values.address,
-      occupation: values.occupation
+      occupation: values.occupation,
+      preferredMaxPrice: values.preferredMaxPrice === "" ? null : Number(values.preferredMaxPrice),
+      preferredMinMarketCapCr: values.preferredMinMarketCapCr === "" ? null : Number(values.preferredMinMarketCapCr),
+      preferredMaxPeRatio: values.preferredMaxPeRatio === "" ? null : Number(values.preferredMaxPeRatio),
+      preferredMinDailyVolume: values.preferredMinDailyVolume === "" ? null : Number(values.preferredMinDailyVolume)
     };
     try {
       const user = await scope.api("/api/auth/me", { method: "PUT", body: personalDetails });

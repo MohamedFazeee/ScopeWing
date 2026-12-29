@@ -69,6 +69,12 @@ public class AuthService {
                 cleanOptional(request.address()),
                 cleanOptional(request.occupation())
         );
+        user.updateInvestmentPreferences(
+                request.preferredMaxPrice(),
+                request.preferredMinMarketCapCr(),
+                request.preferredMaxPeRatio(),
+                request.preferredMinDailyVolume()
+        );
         return UserDto.from(userRepository.save(user));
     }
 

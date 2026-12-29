@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "users")
@@ -41,6 +42,18 @@ public class UserAccount {
     @Column(length = 100)
     private String occupation;
 
+    @Column(name = "preferred_max_price", precision = 14, scale = 2)
+    private BigDecimal preferredMaxPrice;
+
+    @Column(name = "preferred_min_market_cap_cr", precision = 16, scale = 2)
+    private BigDecimal preferredMinMarketCapCr;
+
+    @Column(name = "preferred_max_pe_ratio", precision = 10, scale = 2)
+    private BigDecimal preferredMaxPeRatio;
+
+    @Column(name = "preferred_min_daily_volume")
+    private Long preferredMinDailyVolume;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
@@ -61,6 +74,10 @@ public class UserAccount {
     public String getState() { return state; }
     public String getAddress() { return address; }
     public String getOccupation() { return occupation; }
+    public BigDecimal getPreferredMaxPrice() { return preferredMaxPrice; }
+    public BigDecimal getPreferredMinMarketCapCr() { return preferredMinMarketCapCr; }
+    public BigDecimal getPreferredMaxPeRatio() { return preferredMaxPeRatio; }
+    public Long getPreferredMinDailyVolume() { return preferredMinDailyVolume; }
     public Instant getCreatedAt() { return createdAt; }
 
     public void updatePersonalDetails(
@@ -72,5 +89,17 @@ public class UserAccount {
         this.state = state;
         this.address = address;
         this.occupation = occupation;
+    }
+
+    public void updateInvestmentPreferences(
+            BigDecimal preferredMaxPrice,
+            BigDecimal preferredMinMarketCapCr,
+            BigDecimal preferredMaxPeRatio,
+            Long preferredMinDailyVolume
+    ) {
+        this.preferredMaxPrice = preferredMaxPrice;
+        this.preferredMinMarketCapCr = preferredMinMarketCapCr;
+        this.preferredMaxPeRatio = preferredMaxPeRatio;
+        this.preferredMinDailyVolume = preferredMinDailyVolume;
     }
 }
