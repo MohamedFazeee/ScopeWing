@@ -11,17 +11,18 @@
   const metrics = document.getElementById("company-metrics");
   const news = document.getElementById("company-news");
   const summary = document.getElementById("company-summary");
-  let chartCompany = null;
-  let chartPriceSeries = [];
-  let chartDataSource = null;
-  let selectedPeriod = "1M";
+  let chartInstance = null;
+  let selectedTimeframe = "1D";
   let pollTimer = null;
+  let pollStartTimer = null;
+  let pollInFlight = false;
+  let chartRequestId = 0;
 
   function formatNumber(value, decimals) {
     const number = Number(value);
     return value == null || !Number.isFinite(number)
       ? "N/A"
-      : number.toLocaleString("en-IN", { maximumFractionDigits: decimals || 2 });
+      : number.toLocaleString("en-IN", { maximumFractionDigits: decimals == null ? 2 : decimals });
   }
 
   function addMetric(label, value) {
@@ -82,15 +83,175 @@
     addMetric("Volume", formatNumber(quote.latestVolume, 0));
   }
 
-  function drawChart() {
-    if (chartCompany && chartPriceSeries.length) {
-      document.getElementById("company-chart-card").classList.remove("hidden");
-      window.ScopeWingChart.draw(document.getElementById("price-chart"),
-        chartCompany, chartPriceSeries, chartDataSource, selectedPeriod);
+  function updateLiveQuote(data) {
+    if (data.latestPrice != null) {
+      const formatted = window.ScopeWing.formatINR(data.latestPrice);
+      document.getElementById("live-price").textContent = formatted;
+      document.getElementById("company-price").textContent = formatted;
+    }
+    let changeValue = data.changePct == null || !Number.isFinite(Number(data.changePct))
+      ? null : Number(data.changePct);
+    if (changeValue == null && Number(data.previousClose) > 0 && data.latestPrice != null) {
+      changeValue = (Number(data.latestPrice) - Number(data.previousClose))
+        / Number(data.previousClose) * 100;
+    }
+    if (changeValue != null) {
+      const label = (changeValue >= 0 ? "+" : "") + changeValue.toFixed(2) + "%";
+      ["live-change", "company-change"].forEach(function (id) {
+        const element = document.getElementById(id);
+        element.textContent = label;
+        element.classList.toggle("negative", changeValue < 0);
+        element.classList.toggle("positive", changeValue >= 0);
+      });
     }
   }
 
-  async function loadLiveMarketData(initial) {
+  function timeframeDescription(timeframe) {
+    const intervalLabels = {
+      "1m": "1-minute",
+      "5m": "5-minute",
+      "15m": "15-minute",
+      "1H": "1-hour",
+      "1D": "daily",
+      "1W": "daily",
+      "1Y": "daily"
+    };
+    return intervalLabels[timeframe] || "daily";
+  }
+
+  function displayCrosshair(candle) {
+    const readout = document.getElementById("chart-ohlc-readout");
+    if (!candle) {
+      readout.textContent = "Move over the chart to inspect OHLC values.";
+      return;
+    }
+    readout.textContent = "O " + formatNumber(candle.open) + "   H " + formatNumber(candle.high)
+      + "   L " + formatNumber(candle.low) + "   C " + formatNumber(candle.close);
+  }
+
+  function marketClock() {
+    const parts = new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      weekday: "short",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(new Date()).reduce(function (result, part) {
+      result[part.type] = part.value;
+      return result;
+    }, {});
+    return {
+      weekday: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday),
+      year: Number(parts.year),
+      month: Number(parts.month),
+      day: Number(parts.day),
+      minutes: Number(parts.hour) * 60 + Number(parts.minute)
+    };
+  }
+
+  function isNseMarketOpen() {
+    const now = marketClock();
+    return now.weekday >= 1 && now.weekday <= 5 && now.minutes >= 555 && now.minutes < 930;
+  }
+
+  function millisecondsUntilNextSession() {
+    const now = marketClock();
+    const today = new Date(Date.UTC(now.year, now.month - 1, now.day));
+    for (let offset = 0; offset < 8; offset++) {
+      const date = new Date(today.getTime() + offset * 86400000);
+      const weekday = date.getUTCDay();
+      if (weekday === 0 || weekday === 6) continue;
+      if (offset === 0 && now.minutes >= 930) continue;
+      const targetMinutes = 555;
+      const deltaMinutes = offset === 0
+        ? Math.max(1, targetMinutes - now.minutes)
+        : offset * 1440 + targetMinutes - now.minutes;
+      if (deltaMinutes > 0) return deltaMinutes * 60000;
+    }
+    return 86400000;
+  }
+
+  function clearChartPolling() {
+    if (pollTimer) window.clearInterval(pollTimer);
+    if (pollStartTimer) window.clearTimeout(pollStartTimer);
+    pollTimer = null;
+    pollStartTimer = null;
+  }
+
+  function startChartPolling() {
+    clearChartPolling();
+    if (!query) return;
+    if (!isNseMarketOpen()) {
+      pollStartTimer = window.setTimeout(startChartPolling, millisecondsUntilNextSession());
+      return;
+    }
+    pollTimer = window.setInterval(async function () {
+      if (!isNseMarketOpen()) {
+        startChartPolling();
+        return;
+      }
+      if (pollInFlight) return;
+      pollInFlight = true;
+      try {
+        const endpoint = "/api/market/" + encodeURIComponent(company ? company.symbol : query)
+          + "/candles?timeframe=" + encodeURIComponent(selectedTimeframe) + "&latestOnly=true";
+        const requestTimeframe = selectedTimeframe;
+        const response = await window.ScopeWing.api(endpoint);
+        if (requestTimeframe !== selectedTimeframe) return;
+        const candle = Array.isArray(response.candles)
+          ? response.candles[response.candles.length - 1] : null;
+        if (candle && chartInstance) chartInstance.update(candle);
+        updateLiveQuote(response);
+      } catch (_error) {
+        document.getElementById("chart-live-label").textContent =
+          "Live update temporarily unavailable; retrying";
+      } finally {
+        pollInFlight = false;
+      }
+    }, 7000);
+  }
+
+  async function loadChartData(resetView) {
+    if (!query) return;
+    const requestId = ++chartRequestId;
+    clearChartPolling();
+    const chartCard = document.getElementById("company-chart-card");
+    chartCard.classList.remove("hidden");
+    document.getElementById("chart-timeframe-subtitle").textContent =
+      "Loading " + timeframeDescription(selectedTimeframe) + " OHLC candles from Angel One.";
+    try {
+      const endpoint = "/api/market/" + encodeURIComponent(company ? company.symbol : query)
+        + "/candles?timeframe=" + encodeURIComponent(selectedTimeframe);
+      const response = await window.ScopeWing.api(endpoint);
+      if (requestId !== chartRequestId) return;
+      const candles = Array.isArray(response.candles) ? response.candles : [];
+      if (!chartInstance) {
+        chartInstance = window.ScopeWingChart.create(
+          document.getElementById("price-chart"), displayCrosshair);
+      }
+      if (resetView || !chartInstance.hasData) chartInstance.setData(candles);
+      else if (candles.length) chartInstance.update(candles[candles.length - 1]);
+      chartInstance.hasData = candles.length > 0;
+      document.getElementById("chart-timeframe-subtitle").textContent =
+        "Live " + timeframeDescription(selectedTimeframe) + " OHLC candles from Angel One"
+        + (selectedTimeframe === "1W" ? " · last week" : selectedTimeframe === "1Y" ? " · last year" : "");
+      document.getElementById("chart-live-label").textContent = "Angel One SmartAPI";
+      updateLiveQuote(response);
+      startChartPolling();
+    } catch (_error) {
+      if (requestId !== chartRequestId) return;
+      document.getElementById("chart-live-label").textContent = "Chart data unavailable";
+      document.getElementById("chart-timeframe-subtitle").textContent =
+        "Angel One could not return " + timeframeDescription(selectedTimeframe) + " candle data.";
+      if (resetView && chartInstance) chartInstance.setData([]);
+      startChartPolling();
+    }
+  }
+
+  async function loadLiveMarketData() {
     if (!query) return;
     const requestedSymbol = company ? company.symbol : query;
     try {
@@ -125,22 +286,17 @@
       headerChange.className = "quote-change " + (changeValue != null && changeValue < 0 ? "negative" : "positive");
 
       renderMetrics(quote);
-      await loadFundamentals(displayCompany.symbol, displayCompany.assetType);
+      loadFundamentals(displayCompany.symbol, displayCompany.assetType);
       updatePersonalizedLink(displayCompany.symbol);
 
-      chartCompany = displayCompany;
-      chartPriceSeries = Array.isArray(quote.priceSeries) ? quote.priceSeries : [];
-      chartDataSource = quote.dataSource;
       document.getElementById("live-metrics-status").textContent =
         quote.cacheStatus === "STALE" ? "Cached quote" : "Live";
       document.getElementById("live-metrics-status").className =
         "badge " + (quote.cacheStatus === "STALE" ? "badge-amber" : "badge-green");
-      document.getElementById("chart-live-label").textContent =
-        quote.cacheStatus === "STALE" ? "Latest available candle data" : "Live candle data";
       setMarketStatus("Live market data",
-        "Current price, session values and daily candles from Angel One.",
+        "Current price, session values and candle data from Angel One.",
         "Latest Market Data", "badge-green");
-      drawChart();
+      updateLiveQuote(quote);
 
       summary.replaceChildren();
       ["Live quote and OHLC candles are from the exchange feed.",
@@ -150,7 +306,7 @@
           item.textContent = text;
           summary.appendChild(item);
         });
-    } catch (error) {
+    } catch (_error) {
       setMarketStatus("Market data unavailable",
         "Live lookup failed. No estimated or sample values are shown.",
         "Data unavailable", "badge-muted");
@@ -233,11 +389,11 @@
 
   document.querySelectorAll("#chart-timeframes button").forEach(function (button) {
     button.addEventListener("click", function () {
-      selectedPeriod = button.dataset.period;
+      selectedTimeframe = button.dataset.period;
       document.querySelectorAll("#chart-timeframes button").forEach(function (item) {
         item.classList.toggle("active", item === button);
       });
-      drawChart();
+      loadChartData(true);
     });
   });
 
@@ -253,8 +409,11 @@
 
   renderMetrics({});
   updatePersonalizedLink(company ? company.symbol : query);
-  loadLiveMarketData(true);
+  loadLiveMarketData().then(function () { loadChartData(true); });
   loadCompanyNews();
-  pollTimer = window.setInterval(function () { loadLiveMarketData(false); }, 60000);
-  window.addEventListener("resize", drawChart);
+  window.addEventListener("beforeunload", function () {
+    chartRequestId++;
+    clearChartPolling();
+    if (chartInstance) chartInstance.destroy();
+  });
 })();

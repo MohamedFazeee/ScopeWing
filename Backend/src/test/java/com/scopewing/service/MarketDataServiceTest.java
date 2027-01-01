@@ -3,6 +3,7 @@ package com.scopewing.service;
 import com.scopewing.client.AngelOneMarketDataClient;
 import com.scopewing.client.AngelOneMarketDataClient.AngelQuote;
 import com.scopewing.config.AppProperties;
+import com.scopewing.dto.MarketCandleDto;
 import com.scopewing.model.PriceDailyRecord;
 import com.scopewing.repository.CompanyRepository;
 import com.scopewing.repository.PriceDailyRepository;
@@ -57,6 +58,38 @@ class MarketDataServiceTest {
 
         assertEquals(400, error.getStatusCode().value());
         verifyNoInteractions(angelScripService, angelMarketDataClient);
+    }
+
+    @Test
+    void chartRejectsUnsupportedTimeframeBeforeUpstreamLookup() {
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class, () -> service.getChart("TCS", "2m"));
+
+        assertEquals(400, error.getStatusCode().value());
+        verifyNoInteractions(angelScripService, angelMarketDataClient);
+    }
+
+    @Test
+    void chartMapsFiveMinuteTimeframeToAngelOneInterval() throws Exception {
+        AngelInstrument instrument = equity("TCS-EQ", "Tata Consultancy Services Limited");
+        when(angelScripService.find("TCS")).thenReturn(Optional.of(instrument));
+        when(priceRepository.findBySymbolOrderByDateAsc("TCS")).thenReturn(List.of());
+        when(angelMarketDataClient.fetchQuote(instrument)).thenReturn(quote());
+        when(angelMarketDataClient.fetchDailyHistory(instrument, "TCS")).thenReturn(List.of());
+        when(angelMarketDataClient.fetchCandles(
+                org.mockito.ArgumentMatchers.eq(instrument),
+                org.mockito.ArgumentMatchers.eq("FIVE_MINUTE"),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any()))
+                .thenReturn(List.of(new MarketCandleDto(1_767_586_500L,
+                        new BigDecimal("1500.00"), new BigDecimal("1520.00"),
+                        new BigDecimal("1480.00"), new BigDecimal("1510.00"), 300L)));
+
+        var result = service.getChart("TCS", "5m");
+
+        assertEquals("5m", result.timeframe());
+        assertEquals("FIVE_MINUTE", result.interval());
+        assertEquals("1510.00", result.latestPrice().toPlainString());
     }
 
     @Test

@@ -10,6 +10,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -18,6 +19,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import org.mockito.ArgumentCaptor;
 
 @ExtendWith(MockitoExtension.class)
 class AngelOneMarketDataClientTest {
@@ -58,5 +61,30 @@ class AngelOneMarketDataClientTest {
         assertEquals(1, candles.size());
         assertEquals(LocalDate.of(2026, 1, 5), candles.get(0).tradeDate());
         assertEquals("Live Market Data", candles.get(0).sourceName());
+    }
+
+    @Test
+    void requestsAndParsesIntradayCandleInterval() throws Exception {
+        var session = new AngelOneAuthService.Session("jwt", "feed", Instant.now().plusSeconds(3600));
+        when(authService.getSession()).thenReturn(session);
+        when(authService.authorizedHeaders(session)).thenReturn(Map.of("Authorization", "Bearer jwt"));
+        when(httpClient.postJsonResponse(any(), anyString(), anyMap())).thenReturn(
+                new AllowlistedHttpClient.HttpResponseData(200,
+                        "{\"status\":true,\"data\":[[\"2026-01-05T09:15:00+05:30\","
+                                + "\"118.00\",\"121.00\",\"117.00\",\"120.50\",\"456\"]]}",
+                        List.of()));
+        AngelOneMarketDataClient client =
+                new AngelOneMarketDataClient(httpClient, new ObjectMapper(), authService);
+        AngelInstrument instrument = new AngelInstrument(
+                "NSE", "123", "INFY-EQ", "Infosys Limited", "EQUITY", "EQ", null);
+
+        var candles = client.fetchCandles(instrument, "FIVE_MINUTE",
+                LocalDateTime.of(2026, 1, 5, 9, 15), LocalDateTime.of(2026, 1, 5, 15, 30));
+
+        ArgumentCaptor<String> requestBody = ArgumentCaptor.forClass(String.class);
+        verify(httpClient).postJsonResponse(any(), requestBody.capture(), anyMap());
+        assertEquals("FIVE_MINUTE", new ObjectMapper().readTree(requestBody.getValue()).path("interval").asText());
+        assertEquals(1, candles.size());
+        assertEquals("120.50", candles.get(0).close().toPlainString());
     }
 }

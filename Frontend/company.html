@@ -15,15 +15,19 @@
         <div class="section-heading compact-heading">
           <div><p class="eyebrow">Live market activity</p><h2>Price chart</h2></div>
           <div class="chart-toolbar" id="chart-timeframes" aria-label="Chart timeframe">
+            <button type="button" data-period="1m">1m</button>
+            <button type="button" data-period="5m">5m</button>
+            <button type="button" data-period="15m">15m</button>
+            <button type="button" data-period="1H">1H</button>
             <button type="button" data-period="1D">1D</button>
             <button type="button" data-period="1W">1W</button>
-            <button type="button" data-period="1M" class="active">1M</button>
             <button type="button" data-period="1Y">1Y</button>
           </div>
         </div>
         <div class="chart-status-line"><span class="live-dot"></span><span id="chart-live-label">Live candle data</span></div>
-        <div class="canvas-wrap candlestick-wrap"><canvas id="price-chart" aria-label="Candlestick price chart"></canvas></div>
-        <p class="chart-footnote">Daily OHLC candles displayed on the selected timeframe.</p>
+        <div class="chart-ohlc-readout" id="chart-ohlc-readout" aria-live="polite">Move over the chart to inspect OHLC values.</div>
+        <div class="canvas-wrap candlestick-wrap" id="price-chart" aria-label="Candlestick price chart"></div>
+        <p class="chart-footnote" id="chart-timeframe-subtitle">Live daily OHLC candles from Angel One.</p>
       </section>
       <aside class="company-live-panel">
         <section class="card live-metrics-card">
@@ -41,5 +45,7 @@
     <section class="card plain-summary"><p class="eyebrow">Plain-English overview</p><h2>What to look at</h2><ul id="company-summary"></ul><p class="small-muted">This is general educational context, not a forecast or assessment of whether a security is suitable for you.</p></section>
   </main>
   <footer class="footer"><div class="footer-top"><a class="brand" href="/"><span>Scope<span class="brand-light">Wing</span></span></a></div><p class="disclaimer"><strong>Educational use only.</strong> ScopeWing is not registered with SEBI as an investment adviser or research analyst. No content is a buy, sell or hold recommendation. Verify source information independently.</p></footer>
-  <script src="/js/data.js"></script><script src="/js/common.js"></script><script src="/js/chart.js"></script><script src="/js/company.js"></script>
+  <script src="/js/data.js"></script><script src="/js/common.js"></script>
+  <script src="https://unpkg.com/lightweight-charts@5.4.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="/js/chart.js"></script><script src="/js/company.js"></script>
 </body></html>

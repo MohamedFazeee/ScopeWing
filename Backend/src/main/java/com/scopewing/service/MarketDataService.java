@@ -3,6 +3,8 @@ package com.scopewing.service;
 import com.scopewing.client.AngelOneMarketDataClient;
 import com.scopewing.client.AngelOneMarketDataClient.AngelQuote;
 import com.scopewing.dto.CompanySearchResultDto;
+import com.scopewing.dto.MarketCandleDto;
+import com.scopewing.dto.MarketChartResponse;
 import com.scopewing.dto.MarketQuoteResponse;
 import com.scopewing.dto.PricePointDto;
 import com.scopewing.model.CompanyRecord;
@@ -23,6 +25,8 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -34,8 +38,10 @@ import java.util.concurrent.ConcurrentMap;
 public class MarketDataService {
 
     private static final Logger log = LoggerFactory.getLogger(MarketDataService.class);
-    private static final Duration QUOTE_CACHE_TTL = Duration.ofSeconds(20);
+    private static final Duration QUOTE_CACHE_TTL = Duration.ofSeconds(5);
     private static final Duration HISTORY_CACHE_TTL = Duration.ofHours(1);
+    private static final Duration CHART_HISTORY_CACHE_TTL = Duration.ofMinutes(1);
+    private static final ZoneId INDIA_ZONE = ZoneId.of("Asia/Kolkata");
     private static final Map<String, String> COMPANY_ALIASES = Map.of(
             "zomato", "ETERNAL-EQ",
             "zomato limited", "ETERNAL-EQ"
@@ -49,6 +55,8 @@ public class MarketDataService {
     private final AnomalyAnalysisService anomalyAnalysisService;
     private final ConcurrentMap<String, CachedAngelQuote> quoteCache = new ConcurrentHashMap<>();
     private final ConcurrentMap<String, CachedAngelHistory> historyCache = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, CachedChartHistory> chartHistoryCache = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, MarketCandleDto> activeChartCandles = new ConcurrentHashMap<>();
 
     public MarketDataService(
             CompanyRepository companyRepository,
@@ -92,6 +100,122 @@ public class MarketDataService {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                     "Live market data is temporarily unavailable.");
         }
+    }
+
+    public MarketChartResponse getChart(String rawSymbol, String rawTimeframe) {
+        return getChart(rawSymbol, rawTimeframe, false);
+    }
+
+    public MarketChartResponse getChart(String rawSymbol, String rawTimeframe, boolean latestOnly) {
+        String query = rawSymbol == null ? "" : rawSymbol.trim();
+        if (query.isEmpty() || query.length() > 100
+                || !query.matches("[A-Za-z0-9^=][A-Za-z0-9^= .&'()._-]*")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid company name or ticker symbol.");
+        }
+        ChartTimeframe timeframe = ChartTimeframe.from(rawTimeframe)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Timeframe must be 1m, 5m, 15m, 1H, 1D, 1W, or 1Y."));
+        requireConfigured();
+
+        try {
+            AngelInstrument instrument = angelScripService.find(resolveAlias(query))
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND, "No matching live market listing was found."));
+            MarketQuoteResponse quote = getAngelQuote(instrument);
+            String cacheKey = instrument.exchange() + ":" + instrument.token() + ":" + timeframe.name();
+            Instant now = Instant.now();
+            CachedChartHistory cached = chartHistoryCache.get(cacheKey);
+            List<MarketCandleDto> candles;
+            MarketCandleDto active = latestOnly ? activeChartCandles.get(cacheKey) : null;
+            if (active != null) {
+                candles = List.of(active);
+            } else if (cached != null && cached.expiresAt().isAfter(now)) {
+                candles = cached.candles();
+            } else {
+                LocalDateTime localNow = LocalDateTime.now(INDIA_ZONE);
+                LocalDateTime from = localNow.minusDays(timeframe.lookbackDays());
+                candles = angelMarketDataClient.fetchCandles(
+                        instrument, timeframe.angelInterval(), from, localNow);
+                chartHistoryCache.put(cacheKey,
+                        new CachedChartHistory(candles, Instant.now().plus(CHART_HISTORY_CACHE_TTL)));
+            }
+            List<MarketCandleDto> updated = updateActiveCandle(candles, quote, timeframe, cacheKey);
+            if (latestOnly && !updated.isEmpty()) updated = List.of(updated.get(updated.size() - 1));
+            return new MarketChartResponse(instrument.symbol(), timeframe.label(),
+                    timeframe.angelInterval(), quote.latestPrice(), quote.previousClose(),
+                    quote.changePct(), updated);
+        } catch (ResponseStatusException ex) {
+            throw ex;
+        } catch (IOException ex) {
+            log.warn("Live chart lookup failed for {} ({}): {}",
+                    query, ex.getClass().getSimpleName(), ex.getMessage());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Live market chart is temporarily unavailable.");
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            log.warn("Live chart lookup was interrupted for {}.", query);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Live market chart is temporarily unavailable.");
+        }
+    }
+
+    private List<MarketCandleDto> updateActiveCandle(
+            List<MarketCandleDto> source,
+            MarketQuoteResponse quote,
+            ChartTimeframe timeframe,
+            String cacheKey
+    ) {
+        if (quote.latestPrice() == null) return source;
+        List<MarketCandleDto> candles = new java.util.ArrayList<>(source);
+        LocalDateTime localNow = LocalDateTime.now(INDIA_ZONE);
+        int minuteOfDay = localNow.getHour() * 60 + localNow.getMinute();
+        if (localNow.getDayOfWeek().getValue() > 5 || minuteOfDay < 555 || minuteOfDay >= 930) {
+            return source;
+        }
+        long bucketTime = timeframe.bucketStart(localNow);
+        int currentIndex = -1;
+        if (!candles.isEmpty()) {
+            MarketCandleDto last = candles.get(candles.size() - 1);
+            boolean daily = timeframe.angelInterval().equals("ONE_DAY");
+            boolean sameBucket = daily
+                    ? Instant.ofEpochSecond(last.time()).atZone(INDIA_ZONE).toLocalDate().equals(localNow.toLocalDate())
+                    : last.time() == bucketTime;
+            if (sameBucket) currentIndex = candles.size() - 1;
+        }
+
+        BigDecimal price = quote.latestPrice();
+        MarketCandleDto priorLive = activeChartCandles.get(cacheKey);
+        boolean priorMatchesBucket = priorLive != null && (timeframe.angelInterval().equals("ONE_DAY")
+                ? Instant.ofEpochSecond(priorLive.time()).atZone(INDIA_ZONE).toLocalDate().equals(localNow.toLocalDate())
+                : priorLive.time() == bucketTime);
+        if (currentIndex >= 0) {
+            MarketCandleDto last = candles.get(currentIndex);
+            if (priorMatchesBucket) {
+                last = new MarketCandleDto(last.time(), last.open(),
+                        last.high().max(priorLive.high()), last.low().min(priorLive.low()),
+                        priorLive.close(), Math.max(last.volume(), priorLive.volume()));
+            }
+            candles.set(currentIndex, new MarketCandleDto(last.time(), last.open(),
+                    last.high().max(price), last.low().min(price), price, last.volume()));
+        } else {
+            long time = timeframe.angelInterval().equals("ONE_DAY")
+                    ? localNow.toLocalDate().atTime(9, 15).atZone(INDIA_ZONE).toEpochSecond()
+                    : bucketTime;
+            boolean daily = timeframe.angelInterval().equals("ONE_DAY");
+            BigDecimal open = priorMatchesBucket ? priorLive.open()
+                    : daily && quote.open() != null ? quote.open() : price;
+            MarketCandleDto current = new MarketCandleDto(time, open,
+                    (priorMatchesBucket ? priorLive.high() : open).max(price),
+                    (priorMatchesBucket ? priorLive.low() : open).min(price),
+                    price, priorMatchesBucket ? Math.max(priorLive.volume(), quote.latestVolume()) : quote.latestVolume());
+            if (!candles.isEmpty() && candles.get(candles.size() - 1).time() >= time) {
+                candles.set(candles.size() - 1, current);
+            } else {
+                candles.add(current);
+            }
+        }
+        if (!candles.isEmpty()) activeChartCandles.put(cacheKey, candles.get(candles.size() - 1));
+        return List.copyOf(candles);
     }
 
     public List<CompanySearchResultDto> searchCompanies(String rawQuery) {
@@ -280,4 +404,53 @@ public class MarketDataService {
     private record CachedAngelQuote(AngelQuote quote, List<PriceDailyRecord> history, Instant expiresAt) {}
 
     private record CachedAngelHistory(List<PriceDailyRecord> records, Instant expiresAt) {}
+
+    private record CachedChartHistory(List<MarketCandleDto> candles, Instant expiresAt) {}
+
+    private enum ChartTimeframe {
+        ONE_MINUTE("1m", "ONE_MINUTE", 1, 1),
+        FIVE_MINUTES("5m", "FIVE_MINUTE", 5, 5),
+        FIFTEEN_MINUTES("15m", "FIFTEEN_MINUTE", 15, 30),
+        ONE_HOUR("1H", "ONE_HOUR", 60, 60),
+        ONE_DAY("1D", "ONE_DAY", 1440, 1),
+        ONE_WEEK("1W", "ONE_DAY", 1440, 7),
+        ONE_YEAR("1Y", "ONE_DAY", 1440, 365);
+
+        private final String label;
+        private final String angelInterval;
+        private final int bucketMinutes;
+        private final int lookbackDays;
+
+        ChartTimeframe(String label, String angelInterval, int bucketMinutes, int lookbackDays) {
+            this.label = label;
+            this.angelInterval = angelInterval;
+            this.bucketMinutes = bucketMinutes;
+            this.lookbackDays = lookbackDays;
+        }
+
+        static Optional<ChartTimeframe> from(String value) {
+            if (value == null) return Optional.empty();
+            for (ChartTimeframe timeframe : values()) {
+                if (timeframe.label.equalsIgnoreCase(value.trim())) return Optional.of(timeframe);
+            }
+            return Optional.empty();
+        }
+
+        String label() { return label; }
+        String angelInterval() { return angelInterval; }
+        int lookbackDays() { return lookbackDays; }
+
+        long bucketStart(LocalDateTime localNow) {
+            if (bucketMinutes >= 1440) {
+                return localNow.toLocalDate().atStartOfDay(INDIA_ZONE).toEpochSecond();
+            }
+            int minuteOfDay = localNow.getHour() * 60 + localNow.getMinute();
+            int sessionOffset = Math.max(0, minuteOfDay - 555);
+            int startMinute = minuteOfDay < 555
+                    ? 555
+                    : 555 + sessionOffset / bucketMinutes * bucketMinutes;
+            return localNow.toLocalDate().atStartOfDay(INDIA_ZONE).plusMinutes(startMinute)
+                    .toEpochSecond();
+        }
+    }
 }

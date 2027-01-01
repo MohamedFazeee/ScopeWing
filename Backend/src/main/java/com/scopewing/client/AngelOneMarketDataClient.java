@@ -2,6 +2,7 @@ package com.scopewing.client;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scopewing.dto.MarketCandleDto;
 import com.scopewing.model.PriceDailyRecord;
 import com.scopewing.service.AngelOneAuthService;
 import com.scopewing.service.AngelOneScripService.AngelInstrument;
@@ -94,6 +95,37 @@ public class AngelOneMarketDataClient {
         return List.copyOf(records);
     }
 
+    public List<MarketCandleDto> fetchCandles(
+            AngelInstrument instrument,
+            String interval,
+            LocalDateTime from,
+            LocalDateTime to
+    ) throws IOException, InterruptedException {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("exchange", instrument.exchange());
+        body.put("symboltoken", instrument.token());
+        body.put("interval", interval);
+        body.put("fromdate", from.format(REQUEST_DATE_FORMAT));
+        body.put("todate", to.format(REQUEST_DATE_FORMAT));
+
+        JsonNode candles = post(CANDLE_URI, body, "Angel One " + interval + " candles for " + instrument.symbol())
+                .path("data");
+        if (!candles.isArray()) return List.of();
+        List<MarketCandleDto> result = new ArrayList<>();
+        for (JsonNode candle : candles) {
+            if (!candle.isArray() || candle.size() < 6) continue;
+            Long time = parseCandleTime(candle.path(0).asText(""));
+            BigDecimal open = decimal(candle.path(1));
+            BigDecimal high = decimal(candle.path(2));
+            BigDecimal low = decimal(candle.path(3));
+            BigDecimal close = decimal(candle.path(4));
+            if (time == null || open == null || high == null || low == null || close == null) continue;
+            result.add(new MarketCandleDto(time, open, high, low, close, candle.path(5).asLong(0)));
+        }
+        result.sort(Comparator.comparingLong(MarketCandleDto::time));
+        return List.copyOf(result);
+    }
+
     private JsonNode post(URI uri, Map<String, ?> body, String operation)
             throws IOException, InterruptedException {
         AngelOneAuthService.Session session = authService.getSession();
@@ -159,6 +191,23 @@ public class AngelOneMarketDataClient {
             } catch (DateTimeParseException ignoredLocal) {
                 try {
                     return Instant.parse(raw).atZone(INDIA_ZONE).toLocalDate();
+                } catch (DateTimeParseException ignoredInstant) {
+                    return null;
+                }
+            }
+        }
+    }
+
+    private static Long parseCandleTime(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return OffsetDateTime.parse(raw).toEpochSecond();
+        } catch (DateTimeParseException ignored) {
+            try {
+                return LocalDateTime.parse(raw).atZone(INDIA_ZONE).toEpochSecond();
+            } catch (DateTimeParseException ignoredLocal) {
+                try {
+                    return Instant.parse(raw).getEpochSecond();
                 } catch (DateTimeParseException ignoredInstant) {
                     return null;
                 }
