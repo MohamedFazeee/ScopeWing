@@ -69,26 +69,25 @@ class NewsAnalysisServiceTest {
     }
 
     @Test
-    void companyNewsClassifiesGoogleHeadlinesAndKeepsStaleFallbackItems() {
+    void companyNewsUsesVerifiedPublisherAndKeepsTopMatchingItems() {
         NewsFeedClient client = mock(NewsFeedClient.class);
         Instant published = Instant.parse("2025-01-03T10:00:00Z");
         when(client.fetchSebiNotices()).thenReturn(NewsFeedClient.FeedFetchResult.unavailable("SEBI unavailable"));
-        when(client.fetchGoogleNews("Tata Steel")).thenReturn(new NewsFeedClient.FeedFetchResult(
-                false,
+        when(client.fetchEconomicTimesMarkets()).thenReturn(new NewsFeedClient.FeedFetchResult(
+                true,
                 List.of(new NewsFeedClient.RawFeedItem(
                         "Tata Steel shares rise after quarterly results",
-                        "https://news.google.com/sample",
-                        "Reuters",
+                        "https://economictimes.indiatimes.com/markets/sample",
+                        "Economic Times",
                         published)),
-                "Google News unavailable; showing cached headlines."));
+                "Economic Times checked successfully."));
 
         NewsCheckResult result = new NewsAnalysisService(client).fetchCompanyNews("Tata Steel");
 
-        assertFalse(result.googleNewsChecked());
-        assertEquals("Cached headlines; live check unavailable", result.overallStatus());
+        assertTrue(result.googleNewsChecked());
+        assertEquals("Verified sources checked", result.overallStatus());
         assertEquals(1, result.items().size());
-        assertEquals("Reuters", result.items().get(0).sourceName());
-        assertEquals(NewsTag.UNVERIFIED, result.items().get(0).tag());
-        assertTrue(result.items().get(0).rationale().contains("Cached headline"));
+        assertEquals("Economic Times", result.items().get(0).source());
+        assertTrue(result.items().get(0).verified());
     }
 }

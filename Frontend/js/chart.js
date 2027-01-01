@@ -1,8 +1,8 @@
 (function () {
   "use strict";
 
-  function draw(canvas, company, priceSeries, dataSource) {
-    if (!canvas || !company) return;
+  function draw(canvas, company, priceSeries, dataSource, period) {
+    if (!canvas || !company || !Array.isArray(priceSeries) || !priceSeries.length) return;
     const bounds = canvas.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -10,62 +10,98 @@
     canvas.height = Math.round(bounds.height * ratio);
     const ctx = canvas.getContext("2d");
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
     const width = bounds.width;
     const height = bounds.height;
-    const pad = { top: 15, right: 14, bottom: 23, left: 45 };
+    const pad = { top: 18, right: 58, bottom: 32, left: 12 };
     const plotW = width - pad.left - pad.right;
     const plotH = height - pad.top - pad.bottom;
-    const liveSeries = dataSource === "LIVE_ANGEL_ONE"
-      && Array.isArray(priceSeries) && priceSeries.length > 0;
-    if (!liveSeries) return;
-    canvas.setAttribute("aria-label", "Daily closing prices and trading volume for " + company.symbol);
-    const points = priceSeries;
-    const count = points.length;
-    const closes = points.map(function (point) { return Number(point.close); });
-    let min = Math.min.apply(null, closes) * .985;
-    let max = Math.max.apply(null, closes) * 1.015;
-    if (max === min) { min -= 1; max += 1; }
-    const x = function (i) { return pad.left + (count === 1 ? .5 : i / (count - 1)) * plotW; };
-    const y = function (price) { return pad.top + (max - price) / (max - min) * plotH; };
+    let points = priceSeries.filter(function (point) {
+      return point && point.open != null && point.high != null && point.low != null && point.close != null;
+    }).slice();
+    const limit = period === "1D" ? 1 : period === "1W" ? 5 : period === "1M" ? 22 : 252;
+    points = points.slice(-limit);
+    if (!points.length) return;
+
+    canvas.dataset.period = period || "1M";
+    canvas.setAttribute("aria-label", "Candlestick chart for " + company.symbol);
     ctx.clearRect(0, 0, width, height);
-    ctx.font = "9px DM Sans, sans-serif";
+    ctx.font = "10px Segoe UI, Arial, sans-serif";
+
+    let min = Infinity;
+    let max = -Infinity;
+    points.forEach(function (point) {
+      min = Math.min(min, Number(point.low));
+      max = Math.max(max, Number(point.high));
+    });
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return;
+    if (max === min) { min -= 1; max += 1; }
+    const range = max - min;
+    min -= range * 0.04;
+    max += range * 0.04;
+    const y = function (value) {
+      return pad.top + (max - Number(value)) / (max - min) * plotH;
+    };
+    const x = function (index) {
+      return pad.left + (points.length === 1 ? plotW / 2 : index / (points.length - 1) * plotW);
+    };
+
     ctx.textAlign = "right";
-    for (let i = 0; i <= 4; i++) {
-      const gy = pad.top + i * plotH / 4;
-      ctx.strokeStyle = "#E5E0F3";
+    ctx.textBaseline = "middle";
+    for (let i = 0; i <= 5; i++) {
+      const gy = pad.top + i * plotH / 5;
+      const value = max - i * (max - min) / 5;
+      ctx.strokeStyle = "#ECEAF2";
       ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(pad.left, gy); ctx.lineTo(width - pad.right, gy); ctx.stroke();
-      ctx.fillStyle = "#6B7280";
-      ctx.fillText((max - i * (max - min) / 4).toFixed(0), pad.left - 7, gy + 3);
+      ctx.beginPath();
+      ctx.moveTo(pad.left, gy);
+      ctx.lineTo(width - pad.right, gy);
+      ctx.stroke();
+      ctx.fillStyle = "#7C8494";
+      ctx.fillText(Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 }),
+        width - 8, gy);
     }
-    const volumes = points.map(function (point) { return Number(point.volume) || 0; });
-    const maxVolume = Math.max.apply(null, volumes) || 1;
-    for (let i = 0; i < count; i++) {
-      const volume = volumes[i] / maxVolume;
-      const barH = volume * plotH * .45;
-      const liveSpike = points[i].spike;
-      ctx.fillStyle = liveSpike ? "rgba(217,119,6,.5)" : "rgba(109,40,217,.18)";
-      ctx.fillRect(x(i) - 2.5, pad.top + plotH - barH, 5, barH);
-    }
-    ctx.beginPath();
-    closes.forEach(function (value, index) {
-      const pointX = pad.left + (index / Math.max(1, count - 1)) * plotW;
-      if (!index) ctx.moveTo(pointX, y(value)); else ctx.lineTo(pointX, y(value));
-    });
-    ctx.strokeStyle = "#6D28D9";
-    ctx.lineWidth = 2;
-    ctx.stroke();
+
+    const candleW = Math.max(3, Math.min(12, plotW / points.length * 0.58));
     points.forEach(function (point, index) {
-      if (!point.spike) return;
-      ctx.beginPath(); ctx.arc(x(index), y(closes[index]), 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#D97706"; ctx.fill();
-      ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 2; ctx.stroke();
+      const px = x(index);
+      const open = Number(point.open);
+      const high = Number(point.high);
+      const low = Number(point.low);
+      const close = Number(point.close);
+      const positive = close >= open;
+      ctx.strokeStyle = positive ? "#059669" : "#DC2626";
+      ctx.fillStyle = positive ? "#059669" : "#DC2626";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(px, y(high));
+      ctx.lineTo(px, y(low));
+      ctx.stroke();
+      const bodyTop = y(Math.max(open, close));
+      const bodyBottom = y(Math.min(open, close));
+      const bodyH = Math.max(1, bodyBottom - bodyTop);
+      ctx.fillRect(px - candleW / 2, bodyTop, candleW, bodyH);
     });
-    ctx.fillStyle = "#6B7280";
+
     ctx.textAlign = "left";
-    ctx.fillText(points[0].date, pad.left, height - 4);
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#7C8494";
+    ctx.fillText(points[0].date || "", pad.left, height - 8);
     ctx.textAlign = "right";
-    ctx.fillText(points[points.length - 1].date, width - pad.right, height - 4);
+    ctx.fillText(points[points.length - 1].date || "", width - pad.right, height - 8);
+
+    canvas.onmousemove = function (event) {
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = event.clientX - rect.left;
+      if (mouseX < pad.left || mouseX > width - pad.right) return;
+      const index = Math.max(0, Math.min(points.length - 1,
+        Math.round((mouseX - pad.left) / plotW * (points.length - 1))));
+      const point = points[index];
+      const oldTitle = canvas.getAttribute("aria-label");
+      canvas.setAttribute("aria-label", oldTitle + ". " + point.date
+        + ", open " + point.open + ", high " + point.high + ", low " + point.low
+        + ", close " + point.close);
+    };
   }
 
   window.ScopeWingChart = { draw: draw };

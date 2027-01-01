@@ -56,6 +56,34 @@ public class NewsFeedClient {
         return fetchCachedRss("sebi:" + url, URI.create(url), "SEBI RSS");
     }
 
+    public FeedFetchResult fetchEconomicTimesMarkets() {
+        return fetchVerifiedPublisher("Economic Times",
+                properties.news() == null ? null : properties.news().economicTimesRssUrl());
+    }
+
+    public FeedFetchResult fetchLivemintMarkets() {
+        return fetchVerifiedPublisher("Livemint",
+                properties.news() == null ? null : properties.news().livemintRssUrl());
+    }
+
+    public FeedFetchResult fetchBusinessStandardMarkets() {
+        return fetchVerifiedPublisher("Business Standard",
+                properties.news() == null ? null : properties.news().businessStandardRssUrl());
+    }
+
+    public FeedFetchResult fetchMoneycontrolMarkets() {
+        return fetchVerifiedPublisher("Moneycontrol",
+                properties.news() == null ? null : properties.news().moneycontrolRssUrl());
+    }
+
+    private FeedFetchResult fetchVerifiedPublisher(String publisher, String configuredUrl) {
+        if (properties.news() == null || !properties.news().enabled() || configuredUrl == null || configuredUrl.isBlank()) {
+            return FeedFetchResult.unavailable(publisher + " RSS feed check is disabled.");
+        }
+        return fetchCachedRss("publisher:" + publisher + ":" + configuredUrl,
+                URI.create(configuredUrl), publisher);
+    }
+
     public FeedFetchResult fetchGoogleNews(String companyNameOrSymbol) {
         if (properties.news() == null || !properties.news().enabled()) {
             return FeedFetchResult.unavailable("Google News RSS feed check is disabled by configuration.");

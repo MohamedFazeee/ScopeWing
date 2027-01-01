@@ -10,13 +10,34 @@
       <div class="company-title-wrap"><div class="company-symbol" id="company-mark">—</div><div><div class="company-heading-line"><h1 id="company-name">Choose a company</h1><span class="badge badge-muted" id="company-verification">Listing status pending</span></div><p class="company-subtitle" id="company-meta">NSE/BSE listing and market data status loading</p></div></div>
       <div class="quote-block"><div><span class="quote-label">Latest price</span><strong id="company-price">—</strong><span class="quote-volume" id="company-volume">Volume loading</span></div><span class="quote-change" id="company-change">Quote loading</span><span class="badge badge-muted" id="market-data-badge">Loading</span></div>
     </section>
-    <section class="metrics-row" id="company-metrics"></section>
-    <section class="card personalised-cta" id="personalised-check-cta">
-      <div><p class="eyebrow">Built around your preferences</p><h2>See how this company fits your profile</h2><p class="small-muted">Compare live price and volume, plus available company fundamentals, with the preferences saved to your profile.</p></div>
-      <a class="button button-primary" id="personalised-check-link" href="/login.html">Check Personalised Score <span>→</span></a>
+    <section class="company-research-grid">
+      <section class="card chart-card hidden" id="company-chart-card">
+        <div class="section-heading compact-heading">
+          <div><p class="eyebrow">Live market activity</p><h2>Price chart</h2></div>
+          <div class="chart-toolbar" id="chart-timeframes" aria-label="Chart timeframe">
+            <button type="button" data-period="1D">1D</button>
+            <button type="button" data-period="1W">1W</button>
+            <button type="button" data-period="1M" class="active">1M</button>
+            <button type="button" data-period="1Y">1Y</button>
+          </div>
+        </div>
+        <div class="chart-status-line"><span class="live-dot"></span><span id="chart-live-label">Live candle data</span></div>
+        <div class="canvas-wrap candlestick-wrap"><canvas id="price-chart" aria-label="Candlestick price chart"></canvas></div>
+        <p class="chart-footnote">Daily OHLC candles displayed on the selected timeframe.</p>
+      </section>
+      <aside class="company-live-panel">
+        <section class="card live-metrics-card">
+          <div class="section-heading compact-heading"><div><p class="eyebrow">Live quote</p><h2>Market snapshot</h2></div><span class="badge badge-muted" id="live-metrics-status">Loading</span></div>
+          <div class="live-price-row"><div><span>Live price</span><strong id="live-price">—</strong></div><span class="quote-change" id="live-change">—</span></div>
+          <div class="live-metrics-grid" id="company-metrics"></div>
+        </section>
+        <section class="card personalised-cta" id="personalised-check-cta">
+          <div><p class="eyebrow">Built around your preferences</p><h2>Check Personalised Score</h2><p class="small-muted">See how this security fits your saved profile.</p></div>
+          <a class="button button-primary" id="personalised-check-link" href="/login.html">Check Personalised Score <span>→</span></a>
+        </section>
+      </aside>
     </section>
-    <section class="card chart-card hidden"><div class="section-heading compact-heading"><div><p class="eyebrow">Market activity</p><h2>Price &amp; volume context</h2></div><span class="badge badge-muted">Loading</span></div><div class="chart-legend"><span><i class="legend-line"></i> Closing price</span><span><i class="legend-bar"></i> Volume</span><span><i class="legend-dot amber-dot"></i> Statistical outlier</span></div><div class="canvas-wrap"><canvas id="price-chart" aria-label="Daily price and volume chart"></canvas></div><p class="chart-footnote">Daily market history will be shown when available.</p><div id="spike-list" class="spike-list"></div></section>
-    <section class="card"><div class="section-heading compact-heading"><div><p class="eyebrow">Source matters</p><h2>News &amp; announcements</h2></div><span class="badge badge-muted">Unverified feed</span></div><div class="signal-list" id="company-news"></div></section>
+    <section class="card verified-news-card"><div class="section-heading compact-heading"><div><p class="eyebrow">Verified reporting</p><h2>News &amp; announcements</h2></div><span class="badge badge-green">Verified sources</span></div><div class="verified-news-list" id="company-news"></div></section>
     <section class="card plain-summary"><p class="eyebrow">Plain-English overview</p><h2>What to look at</h2><ul id="company-summary"></ul><p class="small-muted">This is general educational context, not a forecast or assessment of whether a security is suitable for you.</p></section>
   </main>
   <footer class="footer"><div class="footer-top"><a class="brand" href="/"><span>Scope<span class="brand-light">Wing</span></span></a></div><p class="disclaimer"><strong>Educational use only.</strong> ScopeWing is not registered with SEBI as an investment adviser or research analyst. No content is a buy, sell or hold recommendation. Verify source information independently.</p></footer>

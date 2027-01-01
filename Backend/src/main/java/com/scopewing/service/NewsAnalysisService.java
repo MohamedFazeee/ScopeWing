@@ -77,55 +77,55 @@ public class NewsAnalysisService {
         // 2. Live SEBI RSS
         String coreName = IdentityService.normalizeName(company.name());
         NewsFeedClient.FeedFetchResult sebiResult = newsFeedClient.fetchSebiNotices();
-        notes.add(sebiResult.note());
-        for (NewsFeedClient.RawFeedItem raw : sebiResult.items()) {
-            if (mentionsCompany(raw.title(), company.symbol(), coreName)) {
-                NewsItemDto headline = new NewsItemDto(
-                        raw.title(),
-                        raw.url(),
-                        raw.sourceName(),
-                        raw.publishedAt(),
-                        NewsTag.OFFICIAL,
-                        NewsTag.OFFICIAL.getLabel(),
-                        "Published on official SEBI RSS feed and references the company.",
-                        false
-                );
-                items.add(withCacheNote(headline, sebiResult.checked()));
+        if (sebiResult != null) {
+            notes.add(sebiResult.note());
+            for (NewsFeedClient.RawFeedItem raw : sebiResult.items()) {
+                if (mentionsCompany(raw.title(), company.symbol(), coreName)) {
+                    NewsItemDto headline = new NewsItemDto(
+                            raw.title(),
+                            raw.url(),
+                            raw.sourceName(),
+                            raw.publishedAt(),
+                            NewsTag.OFFICIAL,
+                            NewsTag.OFFICIAL.getLabel(),
+                            "Published on official SEBI RSS feed and references the company.",
+                            false
+                    );
+                    items.add(withCacheNote(headline, sebiResult.checked()));
+                }
             }
         }
 
-        // 3. Google News RSS (unofficial source — check for promotional hype signals)
-        NewsFeedClient.FeedFetchResult gnewsResult = newsFeedClient.fetchGoogleNews(company.name());
-        notes.add(gnewsResult.note());
-        int matched = 0;
-        for (NewsFeedClient.RawFeedItem raw : gnewsResult.items()) {
-            if (!mentionsCompany(raw.title(), company.symbol(), coreName)) {
-                continue;
+        // 3. Verified Indian financial publishers
+        boolean verifiedFeedChecked = false;
+        for (NewsFeedClient.FeedFetchResult feed : fetchVerifiedMarketFeeds()) {
+            if (feed == null) continue;
+            notes.add(feed.note());
+            verifiedFeedChecked |= feed.checked();
+            for (NewsFeedClient.RawFeedItem raw : feed.items()) {
+                if (!mentionsCompany(raw.title(), company.symbol(), coreName)) continue;
+                items.add(new NewsItemDto(
+                        raw.title(), raw.url(), publisherName(raw.sourceName()), raw.publishedAt(),
+                        NewsTag.OFFICIAL, "Verified source",
+                        "Relevant financial-market headline from a verified publisher.",
+                        false, publisherName(raw.sourceName()), true));
             }
-            NewsItemDto headline = classifyHeadline(raw.title(), raw.url(), raw.sourceName(), raw.publishedAt(), false);
-            items.add(withCacheNote(headline, gnewsResult.checked()));
-            matched++;
-            if (matched >= 15) {
-                break;
-            }
-        }
-        if (gnewsResult.checked() && matched == 0) {
-            notes.add("Google News returned no headlines clearly matching " + company.name() + " (possible name ambiguity filtered out).");
         }
 
-        boolean anyChecked = officialDbChecked || sebiResult.checked() || gnewsResult.checked();
+        boolean sebiChecked = sebiResult != null && sebiResult.checked();
+        boolean anyChecked = officialDbChecked || sebiChecked || verifiedFeedChecked;
         String overallStatus = !anyChecked
                 ? "Unchecked"
-                : (sebiResult.checked() && gnewsResult.checked() && officialDbChecked)
+                : (sebiChecked && verifiedFeedChecked && officialDbChecked)
                 ? "All sources checked"
                 : "Partially checked";
 
         return new NewsCheckResult(
                 officialDbChecked,
-                sebiResult.checked(),
-                gnewsResult.checked(),
+                sebiChecked,
+                verifiedFeedChecked,
                 overallStatus,
-                items,
+                items.stream().distinct().limit(5).toList(),
                 notes,
                 checkedAt
         );
@@ -134,27 +134,79 @@ public class NewsAnalysisService {
     public NewsCheckResult fetchCompanyNews(String companyNameOrSymbol) {
         String coreName = IdentityService.normalizeName(companyNameOrSymbol);
         NewsFeedClient.FeedFetchResult sebi = newsFeedClient.fetchSebiNotices();
-        NewsFeedClient.FeedFetchResult result = newsFeedClient.fetchGoogleNews(companyNameOrSymbol);
         List<NewsItemDto> items = new ArrayList<>();
-        for (NewsFeedClient.RawFeedItem raw : sebi.items()) {
+        if (sebi != null) {
+            for (NewsFeedClient.RawFeedItem raw : sebi.items()) {
             if (mentionsCompany(raw.title(), null, coreName)) {
                 NewsItemDto headline = new NewsItemDto(raw.title(), raw.url(), raw.sourceName(), raw.publishedAt(),
                         NewsTag.OFFICIAL, NewsTag.OFFICIAL.getLabel(),
                         "Published on the official SEBI RSS feed and references this company.", false);
-                items.add(withCacheNote(headline, sebi.checked()));
+                items.add(new NewsItemDto(headline.title(), headline.url(), "SEBI",
+                        headline.publishedAt(), headline.tag(), headline.tagLabel(),
+                        headline.rationale(), false, "SEBI", true));
+            }
             }
         }
-        items.addAll(result.items().stream()
-                .limit(15)
-                .map(raw -> withCacheNote(
-                        classifyHeadline(raw.title(), raw.url(), raw.sourceName(), raw.publishedAt(), false),
-                        result.checked()))
-                .toList());
-        boolean checked = sebi.checked() || result.checked();
-        String status = !checked ? (items.isEmpty() ? "Unchecked" : "Cached headlines; live check unavailable")
-                : "Partially checked";
-        return new NewsCheckResult(false, sebi.checked(), result.checked(), status, items,
-                List.of(sebi.note(), result.note()), Instant.now());
+        boolean verifiedFeedChecked = false;
+        List<NewsItemDto> generalVerified = new ArrayList<>();
+        List<NewsFeedClient.FeedFetchResult> verifiedFeeds = fetchVerifiedMarketFeeds();
+        for (NewsFeedClient.FeedFetchResult feed : verifiedFeeds) {
+            if (feed == null) continue;
+            verifiedFeedChecked |= feed.checked();
+            for (NewsFeedClient.RawFeedItem raw : feed.items()) {
+                String publisher = publisherName(raw.sourceName());
+                NewsItemDto item = new NewsItemDto(
+                        raw.title(), raw.url(), publisher, raw.publishedAt(),
+                        NewsTag.OFFICIAL, "Verified source",
+                        "Verified Indian financial-market report.", false, publisher, true);
+                if (mentionsCompany(raw.title(), companyNameOrSymbol, coreName)) {
+                    items.add(item);
+                }
+                generalVerified.add(item);
+            }
+        }
+        if (items.isEmpty()) {
+            items.addAll(generalVerified);
+        }
+        List<NewsItemDto> topFive = items.stream()
+                .filter(item -> item.url() != null && item.verified())
+                .distinct()
+                .sorted((a, b) -> comparePublished(b.publishedAt(), a.publishedAt()))
+                .limit(5)
+                .toList();
+        boolean checked = (sebi != null && sebi.checked()) || verifiedFeedChecked;
+        String status = checked ? "Verified sources checked" : "Verified sources temporarily unavailable";
+        List<String> notes = new ArrayList<>();
+        if (sebi != null) notes.add(sebi.note());
+        verifiedFeeds.stream().filter(feed -> feed != null).forEach(feed -> notes.add(feed.note()));
+        return new NewsCheckResult(false, sebi.checked(), verifiedFeedChecked, status, topFive,
+                notes, Instant.now());
+    }
+
+    private List<NewsFeedClient.FeedFetchResult> fetchVerifiedMarketFeeds() {
+        List<NewsFeedClient.FeedFetchResult> feeds = new ArrayList<>();
+        feeds.add(newsFeedClient.fetchEconomicTimesMarkets());
+        feeds.add(newsFeedClient.fetchLivemintMarkets());
+        feeds.add(newsFeedClient.fetchBusinessStandardMarkets());
+        feeds.add(newsFeedClient.fetchMoneycontrolMarkets());
+        return feeds;
+    }
+
+    private static String publisherName(String sourceName) {
+        String lower = sourceName == null ? "" : sourceName.toLowerCase(Locale.ROOT);
+        if (lower.contains("economic")) return "Economic Times";
+        if (lower.contains("livemint")) return "Livemint";
+        if (lower.contains("business standard")) return "Business Standard";
+        if (lower.contains("moneycontrol")) return "Moneycontrol";
+        if (lower.contains("sebi")) return "SEBI";
+        return sourceName == null || sourceName.isBlank() ? "Verified Financial Publisher" : sourceName;
+    }
+
+    private static int comparePublished(Instant left, Instant right) {
+        if (left == null && right == null) return 0;
+        if (left == null) return 1;
+        if (right == null) return -1;
+        return left.compareTo(right);
     }
 
     private static NewsItemDto withCacheNote(NewsItemDto item, boolean liveCheckSucceeded) {

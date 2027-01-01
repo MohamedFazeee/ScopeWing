@@ -26,8 +26,20 @@ public record AppProperties(
     public record News(
             boolean enabled,
             String sebiRssUrl,
-            String googleNewsRssBase
-    ) {}
+            String googleNewsRssBase,
+            String economicTimesRssUrl,
+            String livemintRssUrl,
+            String businessStandardRssUrl,
+            String moneycontrolRssUrl
+    ) {
+        public News(boolean enabled, String sebiRssUrl, String googleNewsRssBase) {
+            this(enabled, sebiRssUrl, googleNewsRssBase,
+                    "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms",
+                    "https://www.livemint.com/rss/markets",
+                    "https://www.business-standard.com/rss/markets-106.rss",
+                    "https://www.moneycontrol.com/rss/marketreports.xml");
+        }
+    }
 
     public record Gemini(
             String apiKey,

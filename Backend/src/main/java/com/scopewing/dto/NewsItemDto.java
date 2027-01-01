@@ -12,5 +12,13 @@ public record NewsItemDto(
         NewsTag tag,
         String tagLabel,
         String rationale,
-        boolean synthetic
-) {}
+        boolean synthetic,
+        String source,
+        boolean verified
+) {
+    public NewsItemDto(String title, String url, String sourceName, Instant publishedAt,
+                       NewsTag tag, String tagLabel, String rationale, boolean synthetic) {
+        this(title, url, sourceName, publishedAt, tag, tagLabel, rationale, synthetic,
+                sourceName, tag == NewsTag.OFFICIAL);
+    }
+}

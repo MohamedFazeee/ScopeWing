@@ -58,6 +58,10 @@ scopewing:
       - www.sebi.gov.in
       - sebi.gov.in
       - news.google.com
+      - economictimes.indiatimes.com
+      - www.livemint.com
+      - www.business-standard.com
+      - www.moneycontrol.com
       - www.nseindia.com
       - www.bseindia.com
       - generativelanguage.googleapis.com
@@ -67,6 +71,10 @@ scopewing:
     enabled: ${SCOPEWING_NEWS_ENABLED:true}
     sebi-rss-url: https://www.sebi.gov.in/sebirss.xml
     google-news-rss-base: https://news.google.com/rss/search
+    economic-times-rss-url: https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms
+    livemint-rss-url: https://www.livemint.com/rss/markets
+    business-standard-rss-url: https://www.business-standard.com/rss/markets-106.rss
+    moneycontrol-rss-url: https://www.moneycontrol.com/rss/marketreports.xml
   gemini:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-2.0-flash}

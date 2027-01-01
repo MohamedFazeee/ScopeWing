@@ -47,22 +47,30 @@ public class NewsController {
 
         List<NewsFeedClient.FeedFetchResult> feeds = new ArrayList<>();
         if ("economy".equals(normalized)) {
-            feeds.add(newsFeedClient.fetchGoogleNewsTopic("India economy RBI inflation budget"));
+            feeds.add(newsFeedClient.fetchEconomicTimesMarkets());
+            feeds.add(newsFeedClient.fetchLivemintMarkets());
+            feeds.add(newsFeedClient.fetchBusinessStandardMarkets());
+            feeds.add(newsFeedClient.fetchMoneycontrolMarkets());
         } else {
             feeds.add(newsFeedClient.fetchSebiNotices());
-            feeds.add(newsFeedClient.fetchGoogleNewsTopic("India NSE BSE corporate announcements earnings"));
+            feeds.add(newsFeedClient.fetchEconomicTimesMarkets());
+            feeds.add(newsFeedClient.fetchLivemintMarkets());
+            feeds.add(newsFeedClient.fetchBusinessStandardMarkets());
+            feeds.add(newsFeedClient.fetchMoneycontrolMarkets());
         }
 
         List<NewsFeedItemDto> items = feeds.stream()
+                .filter(feed -> feed != null)
                 .flatMap(feed -> feed.items().stream())
                 .limit(12)
                 .map(item -> {
                     boolean official = item.sourceName().toLowerCase(java.util.Locale.ROOT).contains("sebi");
                     return new NewsFeedItemDto(item.title(), item.url(), item.sourceName(), item.publishedAt(),
-                            official ? "OFFICIAL" : "UNVERIFIED",
+                            "VERIFIED_SOURCE",
                             official
                                     ? "SEBI feed item; verify the notice and its date at the linked source."
-                                    : "RSS headline only; cross-check against the linked official filing/source.");
+                                    : "Verified publisher market report.",
+                            item.sourceName(), true);
                 })
                 .toList();
         return new NewsFeedResponse(normalized, feeds.stream().anyMatch(NewsFeedClient.FeedFetchResult::checked),
