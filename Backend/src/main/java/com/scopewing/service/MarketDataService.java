@@ -74,6 +74,36 @@ public class MarketDataService {
         this.anomalyAnalysisService = anomalyAnalysisService;
     }
 
+    public Map<String, BigDecimal> getLivePrices(List<String> symbols) {
+        if (symbols == null || symbols.isEmpty() || angelAuthService == null
+                || !angelAuthService.isConfigured() || angelScripService == null || angelMarketDataClient == null) {
+            return Map.of();
+        }
+        try {
+            Map<String, AngelInstrument> instruments = angelScripService.findAllBySymbols(symbols);
+            Map<String, AngelQuote> quotes = angelMarketDataClient.fetchQuotes(
+                    List.copyOf(instruments.values()));
+            Map<String, BigDecimal> prices = new java.util.HashMap<>();
+            instruments.forEach((symbol, instrument) -> {
+                AngelQuote quote = quotes.get(instrument.exchange() + ":" + instrument.token());
+                if (quote != null && quote.latestPrice() != null) {
+                    prices.put(symbol, quote.latestPrice());
+                }
+            });
+            return Map.copyOf(prices);
+        } catch (IOException ex) {
+            log.warn("Batch live screener price lookup failed ({}).", ex.getClass().getSimpleName());
+            return Map.of();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            log.warn("Batch live screener price lookup was interrupted.");
+            return Map.of();
+        } catch (ResponseStatusException ex) {
+            log.warn("Batch live screener prices are unavailable: {}.", ex.getReason());
+            return Map.of();
+        }
+    }
+
     public MarketQuoteResponse getQuote(String rawSymbol) {
         String query = rawSymbol == null ? "" : rawSymbol.trim();
         if (query.isEmpty() || query.length() > 100
@@ -408,10 +438,10 @@ public class MarketDataService {
     private record CachedChartHistory(List<MarketCandleDto> candles, Instant expiresAt) {}
 
     private enum ChartTimeframe {
-        ONE_MINUTE("1m", "ONE_MINUTE", 1, 1),
-        FIVE_MINUTES("5m", "FIVE_MINUTE", 5, 5),
-        FIFTEEN_MINUTES("15m", "FIFTEEN_MINUTE", 15, 30),
-        ONE_HOUR("1H", "ONE_HOUR", 60, 60),
+        ONE_MINUTE("1m", "ONE_MINUTE", 1, 7),
+        FIVE_MINUTES("5m", "FIVE_MINUTE", 5, 7),
+        FIFTEEN_MINUTES("15m", "FIFTEEN_MINUTE", 15, 7),
+        ONE_HOUR("1H", "ONE_HOUR", 60, 30),
         ONE_DAY("1D", "ONE_DAY", 1440, 1),
         ONE_WEEK("1W", "ONE_DAY", 1440, 7),
         ONE_YEAR("1Y", "ONE_DAY", 1440, 365);

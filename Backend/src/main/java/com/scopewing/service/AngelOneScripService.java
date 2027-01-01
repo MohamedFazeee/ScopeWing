@@ -22,6 +22,8 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -41,6 +43,19 @@ public class AngelOneScripService {
             System.getProperty("java.io.tmpdir"), "scopewing", "OpenAPIScripMaster.json");
     private static final DateTimeFormatter ANGEL_EXPIRY_FORMAT =
             DateTimeFormatter.ofPattern("ddMMMyyyy", Locale.ENGLISH);
+    private static final AngelInstrument NIFTY_50 = new AngelInstrument(
+            "NSE", "99926000", "NIFTY 50", "NIFTY 50", "INDEX", "AMXIDX", null);
+    private static final AngelInstrument NIFTY_BANK = new AngelInstrument(
+            "NSE", "99926009", "NIFTY BANK", "NIFTY BANK", "INDEX", "AMXIDX", null);
+    private static final AngelInstrument SENSEX = new AngelInstrument(
+            "BSE", "99919000", "SENSEX", "SENSEX", "INDEX", "AMXIDX", null);
+    private static final Map<String, AngelInstrument> CANONICAL_BENCHMARKS = Map.of(
+            "NIFTY", NIFTY_50,
+            "NIFTY50", NIFTY_50,
+            "BANKNIFTY", NIFTY_BANK,
+            "NIFTYBANK", NIFTY_BANK,
+            "SENSEX", SENSEX
+    );
 
     private final AllowlistedHttpClient httpClient;
     private final ObjectMapper objectMapper;
@@ -66,6 +81,8 @@ public class AngelOneScripService {
     public Optional<AngelInstrument> find(String rawQuery) throws IOException, InterruptedException {
         String query = normalize(rawQuery);
         if (query.isBlank()) return Optional.empty();
+        AngelInstrument canonicalBenchmark = CANONICAL_BENCHMARKS.get(query);
+        if (canonicalBenchmark != null) return Optional.of(canonicalBenchmark);
         List<AngelInstrument> matches = search(rawQuery);
         String rawSymbol = rawQuery == null ? "" : rawQuery.trim().toUpperCase(Locale.ROOT);
         Optional<AngelInstrument> benchmark = matches.stream()
@@ -86,6 +103,35 @@ public class AngelOneScripService {
                 .filter(instrument -> normalize(instrument.companySymbol()).equals(query))
                 .findFirst()
                 .or(() -> matches.stream().findFirst());
+    }
+
+    public Map<String, AngelInstrument> findAllBySymbols(Collection<String> rawSymbols)
+            throws IOException, InterruptedException {
+        List<String> requested = rawSymbols.stream().map(AngelOneScripService::normalize)
+                .filter(value -> !value.isBlank()).distinct().toList();
+        if (requested.isEmpty()) return Map.of();
+        java.util.Set<String> requestedSet = java.util.Set.copyOf(requested);
+        Map<String, List<AngelInstrument>> candidates = new HashMap<>();
+        LocalDate today = LocalDate.now();
+        for (AngelInstrument instrument : loadInstruments()) {
+            if (instrument.expiry() != null && instrument.expiry().isBefore(today)) continue;
+            String companySymbol = normalize(instrument.companySymbol());
+            String listingSymbol = normalize(instrument.symbol());
+            if (requestedSet.contains(companySymbol)) {
+                candidates.computeIfAbsent(companySymbol, ignored -> new ArrayList<>()).add(instrument);
+            }
+            if (!listingSymbol.equals(companySymbol) && requestedSet.contains(listingSymbol)) {
+                candidates.computeIfAbsent(listingSymbol, ignored -> new ArrayList<>()).add(instrument);
+            }
+        }
+        Map<String, AngelInstrument> matches = new HashMap<>();
+        for (String symbol : requested) {
+            List<AngelInstrument> options = candidates.get(symbol);
+            if (options != null && !options.isEmpty()) {
+                matches.put(symbol, options.stream().sorted(searchOrder(symbol)).findFirst().orElseThrow());
+            }
+        }
+        return Map.copyOf(matches);
     }
 
     private List<AngelInstrument> loadInstruments() throws IOException, InterruptedException {
@@ -271,9 +317,11 @@ public class AngelOneScripService {
                     && ("99926000".equals(item.token()) || "NIFTY50".equals(symbol)
                     || "NIFTY50".equals(name)) ? 0 : 1;
             case "BANKNIFTY", "NIFTYBANK" -> isBenchmark(item, "NSE")
-                    && ("NIFTYBANK".equals(symbol) || "NIFTYBANK".equals(name)) ? 0 : 1;
+                    && ("99926009".equals(item.token()) || "NIFTYBANK".equals(symbol)
+                    || "NIFTYBANK".equals(name)) ? 0 : 1;
             case "SENSEX" -> isBenchmark(item, "BSE")
-                    && ("SENSEX".equals(symbol) || "SENSEX".equals(name)) ? 0 : 1;
+                    && ("99919000".equals(item.token()) || "SENSEX".equals(symbol)
+                    || "SENSEX".equals(name)) ? 0 : 1;
             default -> 1;
         };
     }

@@ -22,6 +22,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +66,34 @@ public class AngelOneMarketDataClient {
         throw new IOException("Angel One did not return a quote for instrument " + instrument.symbol() + ".");
     }
 
+    public Map<String, AngelQuote> fetchQuotes(List<AngelInstrument> instruments)
+            throws IOException, InterruptedException {
+        Map<String, AngelQuote> quotes = new HashMap<>();
+        Map<String, List<AngelInstrument>> byExchange = instruments.stream()
+                .collect(java.util.stream.Collectors.groupingBy(AngelInstrument::exchange));
+        for (Map.Entry<String, List<AngelInstrument>> entry : byExchange.entrySet()) {
+            List<AngelInstrument> exchangeInstruments = entry.getValue();
+            for (int start = 0; start < exchangeInstruments.size(); start += 50) {
+                List<AngelInstrument> batch = exchangeInstruments.subList(
+                        start, Math.min(start + 50, exchangeInstruments.size()));
+                List<String> tokens = batch.stream().map(AngelInstrument::token).distinct().toList();
+                JsonNode root = post(QUOTE_URI,
+                        Map.of("mode", "FULL", "exchangeTokens", Map.of(entry.getKey(), tokens)),
+                        "Angel One batch quote for " + entry.getKey());
+                JsonNode fetched = root.path("data").path("fetched");
+                for (AngelInstrument instrument : batch) {
+                    for (JsonNode quote : fetched) {
+                        if (instrument.token().equals(quote.path("symbolToken").asText(""))) {
+                            quotes.put(instrument.exchange() + ":" + instrument.token(), mapQuote(quote));
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        return Map.copyOf(quotes);
+    }
+
     public List<PriceDailyRecord> fetchDailyHistory(AngelInstrument instrument, String marketSymbol)
             throws IOException, InterruptedException {
         LocalDateTime now = LocalDateTime.now(INDIA_ZONE);
@@ -101,16 +130,33 @@ public class AngelOneMarketDataClient {
             LocalDateTime from,
             LocalDateTime to
     ) throws IOException, InterruptedException {
+        String fromDate = from.format(REQUEST_DATE_FORMAT);
+        String toDate = to.format(REQUEST_DATE_FORMAT);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("exchange", instrument.exchange());
         body.put("symboltoken", instrument.token());
         body.put("interval", interval);
-        body.put("fromdate", from.format(REQUEST_DATE_FORMAT));
-        body.put("todate", to.format(REQUEST_DATE_FORMAT));
+        body.put("fromdate", fromDate);
+        body.put("todate", toDate);
 
-        JsonNode candles = post(CANDLE_URI, body, "Angel One " + interval + " candles for " + instrument.symbol())
-                .path("data");
-        if (!candles.isArray()) return List.of();
+        log.info("Angel One getCandleData request exchange={} symboltoken={} interval={} fromdate={} todate={}",
+                instrument.exchange(), instrument.token(), interval, fromDate, toDate);
+        JsonNode response = post(CANDLE_URI, body, "Angel One " + interval + " candles for " + instrument.symbol());
+        JsonNode candles = response.path("data");
+        if (!candles.isArray()) {
+            log.warn("Angel One getCandleData returned no candle array for exchange={} symboltoken={} "
+                            + "interval={} (errorcode={}, message={}).",
+                    instrument.exchange(), instrument.token(), interval,
+                    response.path("errorcode").asText(""), response.path("message").asText(""));
+            return List.of();
+        }
+        if (candles.isEmpty()) {
+            log.warn("Angel One getCandleData returned zero candles for exchange={} symboltoken={} "
+                            + "interval={} (errorcode={}, message={}).",
+                    instrument.exchange(), instrument.token(), interval,
+                    response.path("errorcode").asText(""), response.path("message").asText(""));
+            return List.of();
+        }
         List<MarketCandleDto> result = new ArrayList<>();
         for (JsonNode candle : candles) {
             if (!candle.isArray() || candle.size() < 6) continue;
@@ -133,14 +179,27 @@ public class AngelOneMarketDataClient {
         AllowlistedHttpClient.HttpResponseData response =
                 httpClient.postJsonResponse(uri, jsonBody, authService.authorizedHeaders(session));
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            log.warn("{} returned HTTP {}.", operation, response.statusCode());
+            try {
+                JsonNode error = objectMapper.readTree(response.body());
+                log.warn("{} returned HTTP {} (errorcode={}, message={}).",
+                        operation, response.statusCode(), error.path("errorcode").asText(""),
+                        error.path("message").asText(""));
+            } catch (IOException parseException) {
+                log.warn("{} returned HTTP {} with a non-JSON error response.",
+                        operation, response.statusCode());
+            }
             throw new IOException(operation + " returned HTTP " + response.statusCode() + ".");
         }
         JsonNode root = objectMapper.readTree(response.body());
+        if (root == null) {
+            log.warn("{} returned an empty response body.", operation);
+            throw new IOException(operation + " returned an empty response body.");
+        }
         if (!root.path("status").asBoolean(false)) {
+            String errorCode = root.path("errorcode").asText("");
             String message = root.path("message").asText("Request was rejected.");
-            log.warn("{} was rejected: {}", operation, message);
-            throw new IOException(operation + " was rejected: " + message);
+            log.warn("{} was rejected by Angel One (errorcode={}): {}", operation, errorCode, message);
+            throw new IOException(operation + " was rejected (errorcode=" + errorCode + "): " + message);
         }
         return root;
     }

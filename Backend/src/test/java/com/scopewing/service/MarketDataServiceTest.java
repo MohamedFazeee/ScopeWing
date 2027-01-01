@@ -17,9 +17,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -29,6 +32,10 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import org.mockito.ArgumentCaptor;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 
 @ExtendWith(MockitoExtension.class)
 class MarketDataServiceTest {
@@ -90,6 +97,34 @@ class MarketDataServiceTest {
         assertEquals("5m", result.timeframe());
         assertEquals("FIVE_MINUTE", result.interval());
         assertEquals("1510.00", result.latestPrice().toPlainString());
+    }
+
+    @Test
+    void intradayChartsRequestSafeIstLookbacksForAngelOneIntervals() throws Exception {
+        AngelInstrument instrument = new AngelInstrument(
+                "BSE", "99919000", "SENSEX", "SENSEX", "INDEX", "AMXIDX", null);
+        when(angelScripService.find("SENSEX")).thenReturn(Optional.of(instrument));
+        when(priceRepository.findBySymbolOrderByDateAsc("SENSEX")).thenReturn(List.of());
+        when(angelMarketDataClient.fetchQuote(instrument)).thenReturn(quote());
+        when(angelMarketDataClient.fetchDailyHistory(instrument, "SENSEX")).thenReturn(List.of());
+        when(angelMarketDataClient.fetchCandles(any(), any(), any(), any())).thenReturn(List.of());
+
+        for (String timeframe : List.of("1m", "5m", "15m", "1H")) {
+            service.getChart("SENSEX", timeframe);
+        }
+
+        ArgumentCaptor<String> intervals = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<LocalDateTime> from = ArgumentCaptor.forClass(LocalDateTime.class);
+        ArgumentCaptor<LocalDateTime> to = ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(angelMarketDataClient, times(4)).fetchCandles(eq(instrument),
+                intervals.capture(), from.capture(), to.capture());
+        assertEquals(List.of("ONE_MINUTE", "FIVE_MINUTE", "FIFTEEN_MINUTE", "ONE_HOUR"),
+                intervals.getAllValues());
+        List<Long> lookbackDays = IntStream.range(0, from.getAllValues().size())
+                .mapToObj(index -> Duration.between(from.getAllValues().get(index),
+                        to.getAllValues().get(index)).toDays())
+                .toList();
+        assertEquals(List.of(7L, 7L, 7L, 30L), lookbackDays);
     }
 
     @Test

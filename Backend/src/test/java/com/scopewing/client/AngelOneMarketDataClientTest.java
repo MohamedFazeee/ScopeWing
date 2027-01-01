@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -15,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -27,6 +30,28 @@ class AngelOneMarketDataClientTest {
 
     @Mock private AllowlistedHttpClient httpClient;
     @Mock private AngelOneAuthService authService;
+
+    @Test
+    void rejectedCandleRequestSurfacesAngelOneErrorCodeAndMessage() throws Exception {
+        var session = new AngelOneAuthService.Session("jwt", "feed", Instant.now().plusSeconds(3600));
+        when(authService.getSession()).thenReturn(session);
+        when(authService.authorizedHeaders(session)).thenReturn(Map.of("Authorization", "Bearer jwt"));
+        when(httpClient.postJsonResponse(any(), anyString(), anyMap())).thenReturn(
+                new AllowlistedHttpClient.HttpResponseData(200,
+                        "{\"status\":false,\"errorcode\":\"AB1004\",\"message\":\"Invalid token\"}",
+                        List.of()));
+        AngelOneMarketDataClient client =
+                new AngelOneMarketDataClient(httpClient, new ObjectMapper(), authService);
+        AngelInstrument instrument = new AngelInstrument(
+                "BSE", "99919000", "SENSEX", "SENSEX", "INDEX", "AMXIDX", null);
+
+        IOException error = assertThrows(IOException.class, () -> client.fetchCandles(instrument,
+                "FIVE_MINUTE", LocalDateTime.of(2026, 1, 5, 9, 15),
+                LocalDateTime.of(2026, 1, 5, 15, 30)));
+
+        assertTrue(error.getMessage().contains("AB1004"));
+        assertTrue(error.getMessage().contains("Invalid token"));
+    }
 
     @Test
     void mapsAngelOneQuoteAndDailyCandles() throws Exception {
@@ -76,14 +101,19 @@ class AngelOneMarketDataClientTest {
         AngelOneMarketDataClient client =
                 new AngelOneMarketDataClient(httpClient, new ObjectMapper(), authService);
         AngelInstrument instrument = new AngelInstrument(
-                "NSE", "123", "INFY-EQ", "Infosys Limited", "EQUITY", "EQ", null);
+                "BSE", "99919000", "SENSEX", "SENSEX", "INDEX", "AMXIDX", null);
 
         var candles = client.fetchCandles(instrument, "FIVE_MINUTE",
                 LocalDateTime.of(2026, 1, 5, 9, 15), LocalDateTime.of(2026, 1, 5, 15, 30));
 
         ArgumentCaptor<String> requestBody = ArgumentCaptor.forClass(String.class);
         verify(httpClient).postJsonResponse(any(), requestBody.capture(), anyMap());
-        assertEquals("FIVE_MINUTE", new ObjectMapper().readTree(requestBody.getValue()).path("interval").asText());
+        var request = new ObjectMapper().readTree(requestBody.getValue());
+        assertEquals("BSE", request.path("exchange").asText());
+        assertEquals("99919000", request.path("symboltoken").asText());
+        assertEquals("FIVE_MINUTE", request.path("interval").asText());
+        assertEquals("2026-01-05 09:15", request.path("fromdate").asText());
+        assertEquals("2026-01-05 15:30", request.path("todate").asText());
         assertEquals(1, candles.size());
         assertEquals("120.50", candles.get(0).close().toPlainString());
     }

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="description" content="Filter Indian equities by verified company fundamentals with ScopeWing's stock screener.">
+  <title>Stock Screener | ScopeWing</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="ScopeWing home"><span>Scope<span class="brand-light">Wing</span></span></a>
+    <button class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="/">Home</a><a href="/market.html">Market</a><a href="/compare.html">Compare</a>
+      <a class="active" href="/screener.html">Screener</a><a href="/#about">About</a>
+    </nav>
+    <a class="nav-auth" href="/login.html" data-auth-link>Login</a>
+  </header>
+  <main class="page-shell screener-page">
+    <div class="breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Stock Screener</span></div>
+    <div class="page-title-row">
+      <div>
+        <p class="eyebrow">Research with your own rules</p>
+        <h1>Stock Screener</h1>
+        <p class="page-intro">Filter listed companies using available fundamental metrics. Live Angel One prices are shown when available.</p>
+      </div>
+      <span class="badge badge-muted">Fundamental data only · no estimates</span>
+    </div>
+
+    <section class="card screener-query-card" aria-labelledby="query-title">
+      <div class="section-heading compact-heading">
+        <div><p class="eyebrow">Build a screen</p><h2 id="query-title">Describe your criteria</h2></div>
+        <span class="small-muted">Join conditions with AND</span>
+      </div>
+      <label class="sr-only" for="screener-query">Fundamental screening query</label>
+      <div class="screener-query-wrap">
+        <textarea id="screener-query" rows="3" maxlength="500" spellcheck="false"
+          placeholder="pe_ratio < 25 AND market_cap_cr > 5000 AND roe > 15"
+          aria-describedby="query-help"></textarea>
+        <div class="screener-suggestions hidden" id="query-suggestions" role="listbox" aria-label="Metric suggestions"></div>
+      </div>
+      <p class="screener-query-help" id="query-help">Example: <code>pe_ratio &lt; 25 AND market_cap_cr &gt; 5000 AND roe &gt; 15</code></p>
+      <p class="form-message hidden" id="screener-message" role="status" aria-live="polite"></p>
+      <div class="screener-query-actions">
+        <button class="button button-primary" id="run-screen" type="button">Run Screen <span aria-hidden="true">→</span></button>
+        <button class="button button-outline hidden" id="save-screen" type="button">Save Screen</button>
+      </div>
+      <form class="save-screen-form hidden" id="save-screen-form">
+        <label for="saved-screen-name">Screen name</label>
+        <input id="saved-screen-name" maxlength="100" required placeholder="e.g. Quality at a fair price">
+        <button class="button button-primary" type="submit">Save</button>
+        <button class="button button-outline" id="cancel-save-screen" type="button">Cancel</button>
+      </form>
+    </section>
+
+    <section class="screener-presets-section" aria-labelledby="presets-title">
+      <div class="section-heading compact-heading">
+        <div><p class="eyebrow">Start in one click</p><h2 id="presets-title">Pre-built screens</h2></div>
+      </div>
+      <div class="screener-presets" id="screener-presets"></div>
+    </section>
+
+    <section class="card screener-saved-section" id="saved-screens-section" aria-labelledby="saved-title">
+      <div class="section-heading compact-heading">
+        <div><p class="eyebrow">Your saved criteria</p><h2 id="saved-title">My Saved Screens</h2></div>
+      </div>
+      <div id="saved-screens"></div>
+    </section>
+
+    <section class="card screener-results-section" aria-labelledby="results-title">
+      <div class="section-heading compact-heading">
+        <div><p class="eyebrow">Fundamental matches</p><h2 id="results-title">Screen Results</h2></div>
+        <span class="table-count" id="results-count">Run a screen to see matches.</span>
+      </div>
+      <p class="small-muted screener-result-note" id="results-note"></p>
+      <div class="table-scroll">
+        <table class="data-table screener-results-table">
+          <thead><tr>
+            <th><button type="button" data-sort="companyName">Company / Symbol</button></th>
+            <th><button type="button" data-sort="sector">Sector</button></th>
+            <th class="numeric"><button type="button" data-sort="latestPrice">Price ₹</button></th>
+            <th class="numeric"><button type="button" data-sort="marketCapCr">Market Cap Cr</button></th>
+            <th class="numeric"><button type="button" data-sort="peRatio">P/E</button></th>
+            <th class="numeric"><button type="button" data-sort="roe">ROE %</button></th>
+            <th class="numeric"><button type="button" data-sort="debtToEquity">Debt / Equity</button></th>
+            <th class="numeric"><button type="button" data-sort="dividendYield">Div Yield %</button></th>
+          </tr></thead>
+          <tbody id="screener-results">
+            <tr><td class="market-empty" colspan="8">Enter a query or choose a pre-built screen.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="footer-top"><a class="brand" href="/"><span>Scope<span class="brand-light">Wing</span></span></a><span>Built for thoughtful research.</span></div>
+    <p class="disclaimer"><strong>Educational use only.</strong> Screener results depend on available company fundamentals and may be incomplete or delayed. ScopeWing is not registered with SEBI as an investment adviser or research analyst. Verify information independently; this is not a recommendation to buy, sell or hold any security.</p>
+  </footer>
+  <script src="/js/common.js"></script>
+  <script src="/js/screener.js"></script>
+</body>
+</html>

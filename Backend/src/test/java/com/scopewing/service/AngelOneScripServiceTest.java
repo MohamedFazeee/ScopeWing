@@ -1,5 +1,6 @@
 package com.scopewing.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -7,6 +8,24 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AngelOneScripServiceTest {
+
+    @Test
+    void canonicalIndexAliasesUseAngelOneExchangeAndTokens() throws Exception {
+        AngelOneScripService service = new AngelOneScripService(null, new ObjectMapper());
+
+        var nifty = service.find("NIFTY");
+        var nifty50 = service.find("NIFTY 50");
+        var bankNifty = service.find("BANKNIFTY");
+        var sensex = service.find("SENSEX");
+
+        assertEquals("NSE", nifty.orElseThrow().exchange());
+        assertEquals("99926000", nifty.orElseThrow().token());
+        assertEquals(nifty, nifty50);
+        assertEquals("NSE", bankNifty.orElseThrow().exchange());
+        assertEquals("99926009", bankNifty.orElseThrow().token());
+        assertEquals("BSE", sensex.orElseThrow().exchange());
+        assertEquals("99919000", sensex.orElseThrow().token());
+    }
 
     @Test
     void parsesSupportedEquitiesEtfsIndicesFuturesAndCommodities() throws Exception {
